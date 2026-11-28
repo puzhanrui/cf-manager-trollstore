@@ -66,9 +66,11 @@ struct AuthView: View {
             .navigationTitle(isSettings ? "凭证设置" : "Cloudflare 管理")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if isSettings {
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        Button("完成") { dismiss() }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    HStack {
+                        if isSettings {
+                            Button("完成") { dismiss() }
+                        }
                     }
                 }
             }
