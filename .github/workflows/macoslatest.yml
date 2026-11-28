@@ -1,0 +1,8 @@
+name: Mac Latest Check
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - name: Show version
+        run: sw_vers
