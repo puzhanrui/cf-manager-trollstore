@@ -86,6 +86,11 @@ struct AuthView: View {
             localError = "请输入 API Token"
             return
         }
+        if mode == 0 && trimmedToken.count == 32
+            && trimmedToken.allSatisfy({ $0.isHexDigit }) {
+            localError = "这看起来是 Global API Key（32位）。请切换到 \"Global Key\" 模式，并同时填写账户邮箱。"
+            return
+        }
         if mode == 1 && (trimmedEmail.isEmpty || trimmedKey.isEmpty) {
             localError = "请输入邮箱和 Global API Key"
             return
