@@ -4,6 +4,7 @@ iOS 15.0+ 原生 SwiftUI App，未签名 IPA，专为巨魔（TrollStore）安�
 
 ## 功能
 
+- **多账号管理**：添加 / 切换 / 编辑 / 删除多个 Cloudflare 账号，凭证互相隔离
 - API Token / Global API Key 双认证（凭证仅保存在本机）
 - 域名（Zone）列表、搜索、下拉刷新、凭证连通性检测
 - DNS 记录新增、编辑、删除、类型/TTL/优先级/代理开关
@@ -54,6 +55,13 @@ iOS 15.3 在巨魔支持范围内。安装后桌面出现 **CF Manager**。
 - 建议权限：`Zone - Zone - Read`、`Zone - DNS - Edit`、`Zone - Cache Purge - Clear`
 - 复制令牌粘贴进 App 保存即可
 
+### 多账号用法
+
+- 点左上角**人像图标**打开账号管理
+- 点「添加账号」填写名称和凭证；给每个账号起个好记的名字（如「主账号」「公司账号」）
+- 在列表中点某个账号即切换过去；左滑可编辑或删除
+- 老版本保存的单账号凭证会在首次启动时自动迁移为「默认账号」，不会丢失
+
 ## 常见问题
 
 | 现象 | 处理 |
@@ -75,5 +83,5 @@ chmod +x build-local.sh
 
 ## 安全说明
 
-凭证通过 `@AppStorage` 存在 App 沙箱的 UserDefaults 中，不会发送到任何第三方服务器，
+所有账号凭证存在 App 沙箱的 UserDefaults 中（旧版单账号数据会自动迁移），不会发送到任何第三方服务器，
 仅用于直连 `api.cloudflare.com`。Global API Key 权限极高，公共设备上慎用。
