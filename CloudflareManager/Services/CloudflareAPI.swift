@@ -171,4 +171,94 @@ final class CloudflareAPI {
         let data = try await perform(request)
         try validateOnly(data)
     }
+
+    // MARK: - 账户
+
+    func fetchAccounts() async throws -> [CFAccountInfo] {
+        let request = try makeRequest(path: "/accounts?page=1&per_page=50")
+        let data = try await perform(request)
+        return try decodeFull(data, as: [CFAccountInfo].self).result
+    }
+
+    // MARK: - Workers 脚本
+
+    func fetchWorkers(accountID: String) async throws -> [CFWorkerScript] {
+        let request = try makeRequest(path: "/accounts/\(accountID)/workers/scripts")
+        let data = try await perform(request)
+        return try decodeFull(data, as: [CFWorkerScript].self).result
+    }
+
+    /// 下载脚本源码。Cloudflare 返回 multipart/form-data，需解析 worker.js 部分。
+    func downloadWorkerSource(accountID: String, scriptName: String) async throws -> String {
+        let encoded = scriptName.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? scriptName
+        let request = try makeRequest(
+            path: "/accounts/\(accountID)/workers/scripts/\(encoded)?download=true"
+        )
+        let data = try await perform(request)
+
+        guard let raw = String(data: data, encoding: .utf8) else {
+            throw CFServiceError.decode("脚本内容不是有效的 UTF-8 文本")
+        }
+        return Self.extractMultipartPart(named: "worker.js", from: raw) ?? raw
+    }
+
+    func deleteWorker(accountID: String, scriptName: String) async throws {
+        let encoded = scriptName.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? scriptName
+        let request = try makeRequest(
+            path: "/accounts/\(accountID)/workers/scripts/\(encoded)",
+            method: "DELETE"
+        )
+        let data = try await perform(request)
+        try validateOnly(data)
+    }
+
+    // MARK: - Workers 路由
+
+    func fetchRoutes(zoneID: String) async throws -> [CFWorkerRoute] {
+        let request = try makeRequest(path: "/zones/\(zoneID)/workers/routes")
+        let data = try await perform(request)
+        return try decodeFull(data, as: [CFWorkerRoute].self).result
+    }
+
+    func createRoute(zoneID: String, pattern: String, script: String) async throws -> CFWorkerRoute {
+        let request = try makeRequest(
+            path: "/zones/\(zoneID)/workers/routes",
+            method: "POST",
+            body: WorkerRouteDraft(pattern: pattern, script: script)
+        )
+        let data = try await perform(request)
+        return try decodeFull(data, as: CFWorkerRoute.self).result
+    }
+
+    func deleteRoute(zoneID: String, routeID: String) async throws {
+        let request = try makeRequest(
+            path: "/zones/\(zoneID)/workers/routes/\(routeID)",
+            method: "DELETE"
+        )
+        let data = try await perform(request)
+        try validateOnly(data)
+    }
+
+    // MARK: - multipart 解析
+
+    private static func extractMultipartPart(named name: String, from raw: String) -> String? {
+        // 取第一行 boundary（形如 --xxxxxxxx）
+        guard let firstBreak = raw.range(of: "\r\n") else { return nil }
+        let boundary = String(raw[raw.startIndex..<firstBreak.lowerBound])
+        guard boundary.hasPrefix("--") else { return nil }
+
+        let separator = "\r\n" + boundary
+        let parts = raw.components(separatedBy: separator)
+        for part in parts {
+            guard part.contains("name=\"\(name)\"") else { continue }
+            guard let headerEnd = part.range(of: "\r\n\r\n") else { continue }
+            var body = String(part[headerEnd.upperBound...])
+            // 去掉结尾的 CRLF
+            while body.hasSuffix("\r\n") { body.removeLast(2) }
+            // 去掉 UTF-8 BOM
+            if body.hasPrefix("\u{FEFF}") { body.removeFirst() }
+            return body
+        }
+        return nil
+    }
 }
