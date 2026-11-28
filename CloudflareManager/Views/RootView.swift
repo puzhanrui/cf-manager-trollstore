@@ -11,11 +11,21 @@ struct RootView: View {
     var body: some View {
         Group {
             if let account = activeAccount, let api = account.api {
-                ZoneListView(
-                    api: api,
-                    accountName: account.displayName,
-                    showAccountManager: $showAccountManager
-                )
+                TabView {
+                    ZoneListView(
+                        api: api,
+                        accountName: account.displayName,
+                        showAccountManager: $showAccountManager
+                    )
+                    .tabItem {
+                        Label("DNS", systemImage: "globe")
+                    }
+
+                    WorkersView(api: api, showAccountManager: $showAccountManager)
+                        .tabItem {
+                            Label("Workers", systemImage: "bolt")
+                        }
+                }
                 .id("\(account.id)-\(account.name)-\(account.mode)-\(account.token)-\(account.email)-\(account.globalKey)")
             } else {
                 AccountSetupView(store: store)
