@@ -78,6 +78,28 @@ final class WorkersViewModel: ObservableObject {
         }
     }
 
+    /// 保存源码：先读现有设置，保留 bindings / compatibility_date，再上传新源码。
+    func saveSource(worker: CFWorkerScript, source: String) async -> Bool {
+        guard let accountID = selectedAccountID else { return false }
+        do {
+            let settings = try await api.fetchWorkerSettings(
+                accountID: accountID,
+                scriptName: worker.id
+            )
+            try await api.updateWorkerSource(
+                accountID: accountID,
+                scriptName: worker.id,
+                source: source,
+                settings: settings
+            )
+            showToast("源码已保存并部署")
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
     func addRoute(zoneID: String, zoneName: String, pattern: String, script: String) async {
         do {
             let created = try await api.createRoute(zoneID: zoneID, pattern: pattern, script: script)
