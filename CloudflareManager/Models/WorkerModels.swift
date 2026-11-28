@@ -42,6 +42,63 @@ struct CFWorkerScript: Codable, Identifiable {
     }
 }
 
+// MARK: - Workers 脚本设置（编辑源码时需原样保留 bindings 等配置）
+
+struct CFWorkerSettings: Codable {
+    let compatibilityDate: String
+    let compatibilityFlags: [String]?
+    let usageModel: String?
+    let bindings: [CFWorkerBinding]?
+    let logpush: Bool?
+    let observability: CFWorkerObservability?
+
+    enum CodingKeys: String, CodingKey {
+        case compatibilityDate = "compatibility_date"
+        case compatibilityFlags = "compatibility_flags"
+        case usageModel = "usage_model"
+        case bindings, logpush, observability
+    }
+}
+
+struct CFWorkerBinding: Codable {
+    let name: String
+    let type: String
+    let text: String?
+}
+
+struct CFWorkerObservability: Codable {
+    let enabled: Bool?
+    let headSamplingRate: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case enabled
+        case headSamplingRate = "head_sampling_rate"
+    }
+}
+
+// 上传源码时的 metadata（只带必要字段，避免破坏现有配置）
+struct WorkerUploadMetadata: Encodable {
+    let mainModule: String
+    let compatibilityDate: String
+    let compatibilityFlags: [String]?
+    let bindings: [CFWorkerBinding]?
+
+    enum CodingKeys: String, CodingKey {
+        case mainModule = "main_module"
+        case compatibilityDate = "compatibility_date"
+        case compatibilityFlags = "compatibility_flags"
+        case bindings
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(mainModule, forKey: .mainModule)
+        try container.encode(compatibilityDate, forKey: .compatibilityDate)
+        try container.encodeIfPresent(compatibilityFlags, forKey: .compatibilityFlags)
+        try container.encodeIfPresent(bindings, forKey: .bindings)
+    }
+}
+
 // MARK: - Workers 路由
 
 struct CFWorkerRoute: Codable, Identifiable {
