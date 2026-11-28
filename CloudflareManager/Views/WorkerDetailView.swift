@@ -9,6 +9,7 @@ struct WorkerDetailView: View {
     @State private var sourceLoading = false
     @State private var sourceError: String?
     @State private var showDeleteConfirm = false
+    @State private var showEditor = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -58,6 +59,16 @@ struct WorkerDetailView: View {
                                 Label("复制全部", systemImage: "doc.on.doc")
                             }
                         }
+
+                    Button {
+                        showEditor = true
+                    } label: {
+                        HStack {
+                            Spacer()
+                            Label("编辑源码", systemImage: "square.and.pencil")
+                            Spacer()
+                        }
+                    }
                 } else if let error = sourceError {
                     VStack(spacing: 8) {
                         Text(error)
@@ -87,6 +98,16 @@ struct WorkerDetailView: View {
         .navigationTitle(worker.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .task { await loadSource() }
+        .sheet(isPresented: $showEditor) {
+            SourceEditorView(
+                worker: worker,
+                initialSource: source ?? "",
+                vm: vm,
+                onSaved: { updated in
+                    source = updated
+                }
+            )
+        }
         .alert("确认删除", isPresented: $showDeleteConfirm) {
             Button("取消", role: .cancel) {}
             Button("删除", role: .destructive) {
