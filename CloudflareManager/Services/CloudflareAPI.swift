@@ -212,6 +212,65 @@ final class CloudflareAPI {
         try validateOnly(data)
     }
 
+    /// 读取脚本现有设置（bindings、compatibility_date 等），编辑源码时原样保留。
+    func fetchWorkerSettings(accountID: String, scriptName: String) async throws -> CFWorkerSettings {
+        let encoded = scriptName.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? scriptName
+        let request = try makeRequest(
+            path: "/accounts/\(accountID)/workers/scripts/\(encoded)/settings"
+        )
+        let data = try await perform(request)
+        return try decodeFull(data, as: CFWorkerSettings.self).result
+    }
+
+    /// 上传新源码。ES module 脚本必须用 multipart + metadata，且保留 bindings 等配置。
+    func updateWorkerSource(
+        accountID: String,
+        scriptName: String,
+        source: String,
+        settings: CFWorkerSettings
+    ) async throws {
+        let encoded = scriptName.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? scriptName
+        let moduleName = "worker.js"
+        let metadata = WorkerUploadMetadata(
+            mainModule: moduleName,
+            compatibilityDate: settings.compatibilityDate,
+            compatibilityFlags: settings.compatibilityFlags,
+            bindings: settings.bindings
+        )
+
+        let metadataData = try JSONEncoder().encode(metadata)
+        guard let metadataJSON = String(data: metadataData, encoding: .utf8) else {
+            throw CFServiceError.decode("metadata 编码失败")
+        }
+
+        let boundary = "----CFManagerBoundary\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"
+        var body = Data()
+        body.append(Self.multipartPart(
+            boundary: boundary,
+            name: "metadata",
+            contentType: "application/json",
+            filename: nil,
+            content: metadataJSON
+        ))
+        body.append(Self.multipartPart(
+            boundary: boundary,
+            name: moduleName,
+            contentType: "application/javascript+module",
+            filename: moduleName,
+            content: source
+        ))
+        body.append(Data("--\(boundary)--\r\n".utf8))
+
+        var request = try makeRequest(
+            path: "/accounts/\(accountID)/workers/scripts/\(encoded)",
+            method: "PUT"
+        )
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+        let data = try await perform(request)
+        try validateOnly(data)
+    }
+
     // MARK: - Workers 路由
 
     func fetchRoutes(zoneID: String) async throws -> [CFWorkerRoute] {
@@ -239,7 +298,25 @@ final class CloudflareAPI {
         try validateOnly(data)
     }
 
-    // MARK: - multipart 解析
+    // MARK: - multipart 构造与解析
+
+    private static func multipartPart(
+        boundary: String,
+        name: String,
+        contentType: String,
+        filename: String?,
+        content: String
+    ) -> Data {
+        var header = "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\""
+        if let filename = filename {
+            header += "; filename=\"\(filename)\""
+        }
+        header += "\r\nContent-Type: \(contentType)\r\n\r\n"
+        var data = Data(header.utf8)
+        data.append(Data(content.utf8))
+        data.append(Data("\r\n".utf8))
+        return data
+    }
 
     private static func extractMultipartPart(named name: String, from raw: String) -> String? {
         // 取第一行 boundary（形如 --xxxxxxxx）
