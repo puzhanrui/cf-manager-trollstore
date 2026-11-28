@@ -1,0 +1,77 @@
+# CF Manager — Cloudflare 管理 App（巨魔 / TrollStore）
+
+iOS 15.0+ 原生 SwiftUI App，未签名 IPA，专为巨魔（TrollStore）安装设计。
+
+## 功能
+
+- API Token / Global API Key 双认证（凭证仅保存在本机）
+- 域名（Zone）列表、搜索、下拉刷新、凭证连通性检测
+- DNS 记录新增、编辑、删除、类型/TTL/优先级/代理开关
+- 一键清除指定域名的全部缓存
+
+## 从零拿到 IPA（无需 Mac）
+
+### 1. 建 GitHub 仓库
+
+登录 GitHub → New repository → 起个名字（如 `cf-manager`）→ **不要勾选** README / .gitignore / license，直接创建空仓库。
+
+### 2. 上传全部源码
+
+必须用 git 命令行上传（GitHub 网页拖拽容易漏掉 `.github` 隐藏目录）：
+
+```bash
+cd CloudflareManager
+git init
+git add -A
+git commit -m "init"
+git branch -M main
+git remote add origin https://github.com/你的用户名/cf-manager.git
+git push -u origin main
+```
+
+> 如果不想装 git，也可以把本目录压缩后用 GitHub Desktop 拖入，务必确认 `.github/workflows/build-ipa.yml` 在仓库里。
+
+### 3. 云端编译
+
+打开仓库页面 → **Actions** 标签 → 左侧点 `Build TrollStore IPA` → 右上角 **Run workflow** → 绿色按钮。
+
+等待约 3–8 分钟，跑完后进入该次运行详情页，页面最下方 **Artifacts** 里下载
+`CloudflareManager-TrollStore-IPA`（zip 包）。
+
+### 4. 安装到手机
+
+解压 zip 得到 `CloudflareManager.ipa` → 传到 iPhone → 打开 **TrollStore** → 选择该 IPA 安装。
+
+iOS 15.3 在巨魔支持范围内。安装后桌面出现 **CF Manager**。
+
+### 5. 配置凭证
+
+打开 App，推荐用 **API Token**：
+
+- Cloudflare 控制台 → 我的个人资料 → API 令牌 → 创建令牌
+- 建议权限：`Zone - Zone - Read`、`Zone - DNS - Edit`、`Zone - Cache Purge - Clear`
+- 复制令牌粘贴进 App 保存即可
+
+## 常见问题
+
+| 现象 | 处理 |
+|---|---|
+| Actions 页面没有构建按钮 | `.github/workflows/build-ipa.yml` 没上传成功，重新用 git 推一遍 |
+| 构建失败 | 点进红色 run 看日志；多数是 workflow 文件缺失或 Xcode 版本问题 |
+| 巨魔提示安装失败 | 确认 IPA 是解压后的 `.ipa` 文件，且巨魔本身已正确安装 |
+| App 里没有域名 | 凭证权限不足，或 Token 所属账户下没有域名；点右上角盾牌图标检测 |
+| 清缓存/改记录报错 | 检查 Token 是否包含 DNS 编辑和缓存清除权限 |
+
+## 本地构建（有 Mac 时）
+
+```bash
+chmod +x build-local.sh
+./build-local.sh
+```
+
+输出：`build/CloudflareManager.ipa`
+
+## 安全说明
+
+凭证通过 `@AppStorage` 存在 App 沙箱的 UserDefaults 中，不会发送到任何第三方服务器，
+仅用于直连 `api.cloudflare.com`。Global API Key 权限极高，公共设备上慎用。
