@@ -1,56 +1,40 @@
 import SwiftUI
 
 struct RootView: View {
-    @AppStorage("cf_auth_mode") private var authMode = 0
-    @AppStorage("cf_token") private var token = ""
-    @AppStorage("cf_email") private var email = ""
-    @AppStorage("cf_key") private var globalKey = ""
+    @StateObject private var store = AccountStore()
+    @State private var showAccountManager = false
 
-    @State private var showSettings = false
-
-    private var configured: Bool {
-        switch authMode {
-        case 0:
-            return !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        default:
-            return !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                && !globalKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
-    }
-
-    private var api: CloudflareAPI? {
-        switch authMode {
-        case 0 where !token.isEmpty:
-            return CloudflareAPI(auth: .token(token))
-        case 1 where !email.isEmpty && !globalKey.isEmpty:
-            return CloudflareAPI(auth: .globalKey(email: email, key: globalKey))
-        default:
-            return nil
-        }
+    private var activeAccount: CFAccount? {
+        store.activeAccount
     }
 
     var body: some View {
         Group {
-            if let api = api, configured {
-                ZoneListView(api: api, showSettings: $showSettings)
-                    .id("\(authMode)-\(token)-\(email)-\(globalKey)")
-            } else {
-                AuthView(
-                    mode: $authMode,
-                    token: $token,
-                    email: $email,
-                    globalKey: $globalKey
+            if let account = activeAccount, let api = account.api {
+                ZoneListView(
+                    api: api,
+                    accountName: account.displayName,
+                    showAccountManager: $showAccountManager
                 )
+                .id("\(account.id)-\(account.name)-\(account.mode)-\(account.token)-\(account.email)-\(account.globalKey)")
+            } else {
+                AccountSetupView(store: store)
             }
         }
-        .sheet(isPresented: $showSettings) {
-            AuthView(
-                mode: $authMode,
-                token: $token,
-                email: $email,
-                globalKey: $globalKey,
-                isSettings: true
-            )
+        .sheet(isPresented: $showAccountManager) {
+            AccountManagerView(store: store)
+        }
+    }
+}
+
+// 首次启动、或删光账号时的引导页
+private struct AccountSetupView: View {
+    @ObservedObject var store: AccountStore
+    @State private var draft = CFAccount(name: "默认账号", mode: 0)
+
+    var body: some View {
+        AuthView(account: $draft, hidesCancel: true) {
+            store.add(draft)
         }
     }
 }
