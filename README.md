@@ -38,6 +38,8 @@ git push -u origin main
 等待约 3–8 分钟，跑完后进入该次运行详情页，页面最下方 **Artifacts** 里下载
 `CloudflareManager-TrollStore-IPA`（zip 包）。
 
+> 已验证可用：macOS 云端 runner 使用 `macos-latest`，构建约 1 分钟完成。
+
 ### 4. 安装到手机
 
 解压 zip 得到 `CloudflareManager.ipa` → 传到 iPhone → 打开 **TrollStore** → 选择该 IPA 安装。
