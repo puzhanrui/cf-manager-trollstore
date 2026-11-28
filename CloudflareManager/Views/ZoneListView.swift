@@ -19,6 +19,13 @@ struct ZoneListView: View {
         return vm.zones.filter { $0.name.localizedCaseInsensitiveContains(query) }
     }
 
+    private var errorBinding: Binding<Bool> {
+        Binding(
+            get: { vm.errorMessage != nil },
+            set: { if !$0 { vm.errorMessage = nil } }
+        )
+    }
+
     var body: some View {
         NavigationView {
             ZStack {
@@ -26,15 +33,28 @@ struct ZoneListView: View {
                     if filtered.isEmpty && !vm.isLoading {
                         Section {
                             VStack(spacing: 10) {
-                                Image(systemName: "globe")
+                                Image(systemName: vm.errorMessage == nil ? "globe" : "exclamationmark.triangle")
                                     .font(.system(size: 36))
-                                    .foregroundColor(.secondary)
-                                Text(vm.zones.isEmpty ? "没有找到域名" : "无匹配域名")
-                                    .foregroundColor(.secondary)
-                                if vm.zones.isEmpty {
-                                    Text("请确认凭证已授予 Zone:Zone:Read 权限")
+                                    .foregroundColor(vm.errorMessage == nil ? .secondary : .orange)
+                                if let error = vm.errorMessage {
+                                    Text("加载失败")
+                                        .font(.headline)
+                                    Text(error)
                                         .font(.caption)
                                         .foregroundColor(.secondary)
+                                        .multilineTextAlignment(.center)
+                                    Button("重试") {
+                                        Task { await vm.load() }
+                                    }
+                                    .buttonStyle(.bordered)
+                                } else {
+                                    Text(vm.zones.isEmpty ? "没有找到域名" : "无匹配域名")
+                                        .foregroundColor(.secondary)
+                                    if vm.zones.isEmpty {
+                                        Text("请确认凭证已授予 Zone:Zone:Read 权限")
+                                            .font(.caption)
+                                            .foregroundColor(.secondary)
+                                    }
                                 }
                             }
                             .frame(maxWidth: .infinity)
@@ -74,6 +94,14 @@ struct ZoneListView: View {
             .searchable(text: $search, prompt: "搜索域名")
             .refreshable { await vm.load() }
             .task { await vm.load() }
+            .alert("加载失败", isPresented: errorBinding) {
+                Button("重试") {
+                    Task { await vm.load() }
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text(vm.errorMessage ?? "")
+            }
             .alert("凭证检测", isPresented: $showVerifyResult) {
                 Button("好", role: .cancel) {}
             } message: {
