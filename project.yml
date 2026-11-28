@@ -1,0 +1,26 @@
+name: CloudflareManager
+
+options:
+  bundleIdPrefix: com.cloudflare
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+targets:
+  CloudflareManager:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.cloudflare.manager
+      PRODUCT_NAME: CloudflareManager
+      INFOPLIST_FILE: CloudflareManager/Info.plist
+      SWIFT_VERSION: "5.9"
+      TARGETED_DEVICE_FAMILY: "1,2"
+      CODE_SIGNING_ALLOWED: NO
+      CODE_SIGNING_REQUIRED: NO
+      ENTITLEMENTS_REQUIRED: NO
+    sources:
+      - path: CloudflareManager
+        excludes:
+          - Info.plist
