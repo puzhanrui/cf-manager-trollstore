@@ -32,7 +32,7 @@ struct SourceEditorView: View {
                         Text(localError)
                             .font(.caption)
                             .foregroundColor(.red)
-                        Button("关闭") { localError = nil }
+                        Button("关闭") { $localError.wrappedValue = nil }
                             .font(.caption)
                     }
                     .padding(.horizontal)
