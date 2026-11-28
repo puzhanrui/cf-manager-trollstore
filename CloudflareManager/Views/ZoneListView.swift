@@ -2,15 +2,17 @@ import SwiftUI
 
 struct ZoneListView: View {
     @StateObject private var vm: ZoneListViewModel
-    @Binding var showSettings: Bool
+    @Binding var showAccountManager: Bool
+    let accountName: String
 
     @State private var search = ""
     @State private var showVerifyResult = false
     @State private var verifyMessage = ""
 
-    init(api: CloudflareAPI, showSettings: Binding<Bool>) {
+    init(api: CloudflareAPI, accountName: String, showAccountManager: Binding<Bool>) {
         _vm = StateObject(wrappedValue: ZoneListViewModel(api: api))
-        _showSettings = showSettings
+        self.accountName = accountName
+        _showAccountManager = showAccountManager
     }
 
     private var filtered: [CFZone] {
@@ -90,7 +92,7 @@ struct ZoneListView: View {
                     ProgressView()
                 }
             }
-            .navigationTitle("我的域名")
+            .navigationTitle(accountName)
             .searchable(text: $search, prompt: "搜索域名")
             .refreshable { await vm.load() }
             .task { await vm.load() }
@@ -109,8 +111,8 @@ struct ZoneListView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button { showSettings = true } label: {
-                        Image(systemName: "gear")
+                    Button { showAccountManager = true } label: {
+                        Image(systemName: "person.crop.circle")
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
