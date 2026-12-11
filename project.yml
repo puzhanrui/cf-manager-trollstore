@@ -24,3 +24,6 @@ targets:
       - path: CloudflareManager
         excludes:
           - Info.plist
+          - Assets.xcassets
+    resources:
+      - path: CloudflareManager/Assets.xcassets
