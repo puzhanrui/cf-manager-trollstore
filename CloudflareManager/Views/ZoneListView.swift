@@ -32,58 +32,71 @@ struct ZoneListView: View {
         NavigationView {
             ZStack {
                 List {
+                    Section {
+                        HStack(spacing: 12) {
+                            BrandBadge(icon: "person.crop.circle.fill", side: 42)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("当前账号")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                                Text(accountName)
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            Spacer()
+                            Text("\(vm.zones.count) 个域名")
+                                .font(.caption.weight(.medium))
+                                .foregroundColor(CFTheme.orange)
+                        }
+                        .padding(.vertical, 2)
+                    }
+
                     if filtered.isEmpty && !vm.isLoading {
                         Section {
-                            VStack(spacing: 10) {
-                                Image(systemName: vm.errorMessage == nil ? "globe" : "exclamationmark.triangle")
-                                    .font(.system(size: 36))
-                                    .foregroundColor(vm.errorMessage == nil ? .secondary : .orange)
-                                if let error = vm.errorMessage {
-                                    Text("加载失败")
-                                        .font(.headline)
-                                    Text(error)
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                        .multilineTextAlignment(.center)
-                                    Button("重试") {
-                                        Task { await vm.load() }
-                                    }
-                                    .buttonStyle(.bordered)
-                                } else {
-                                    Text(vm.zones.isEmpty ? "没有找到域名" : "无匹配域名")
-                                        .foregroundColor(.secondary)
-                                    if vm.zones.isEmpty {
-                                        Text("请确认凭证已授予 Zone:Zone:Read 权限")
-                                            .font(.caption)
-                                            .foregroundColor(.secondary)
-                                    }
+                            if let error = vm.errorMessage {
+                                StatePlaceholder(
+                                    icon: "exclamationmark.triangle",
+                                    title: "加载失败",
+                                    detail: error,
+                                    tint: .orange
+                                ) {
+                                    Task { await vm.load() }
                                 }
+                            } else {
+                                StatePlaceholder(
+                                    icon: vm.zones.isEmpty ? "globe.americas" : "magnifyingglass",
+                                    title: vm.zones.isEmpty ? "没有找到域名" : "无匹配域名",
+                                    detail: vm.zones.isEmpty ? "请确认凭证已授予 Zone:Zone:Read 权限" : "换个关键词试试",
+                                    tint: CFTheme.orange
+                                )
                             }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 32)
                         }
                     }
 
                     ForEach(filtered) { zone in
                         NavigationLink(destination: DNSRecordListView(zone: zone, api: vm.api)) {
                             HStack(spacing: 12) {
-                                Image(systemName: zone.paused ? "pause.circle" : "checkmark.seal.fill")
-                                    .foregroundColor(zone.paused ? .orange : .green)
-                                VStack(alignment: .leading, spacing: 3) {
+                                BrandBadge(
+                                    icon: zone.paused ? "pause.fill" : "globe.americas.fill",
+                                    side: 40,
+                                    gradient: zone.paused
+                                        ? LinearGradient(colors: [.gray.opacity(0.6), .gray.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                                        : CFTheme.brand
+                                )
+                                VStack(alignment: .leading, spacing: 4) {
                                     Text(zone.name)
-                                        .font(.headline)
-                                    Text("状态：\(zone.status)")
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
+                                        .font(.subheadline.weight(.semibold))
+                                    StatusPill(
+                                        text: zone.paused ? "已暂停" : "活跃",
+                                        color: zone.paused ? .orange : .green,
+                                        systemImage: zone.paused ? "pause.circle" : "checkmark.circle.fill"
+                                    )
                                 }
                                 Spacer()
-                                if zone.paused {
-                                    Text("已暂停")
-                                        .font(.caption2)
-                                        .foregroundColor(.orange)
-                                }
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundColor(.secondary.opacity(0.5))
                             }
-                            .padding(.vertical, 4)
+                            .padding(.vertical, 5)
                         }
                     }
                 }
