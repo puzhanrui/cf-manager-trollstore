@@ -53,23 +53,23 @@ struct WorkersView: View {
 
                     Section(header: Text("Workers 脚本（\(vm.workers.count)）")) {
                         if filtered.isEmpty && !vm.isLoading {
-                            VStack(spacing: 10) {
-                                Image(systemName: vm.errorMessage == nil ? "bolt" : "exclamationmark.triangle")
-                                    .font(.system(size: 36))
-                                    .foregroundColor(vm.errorMessage == nil ? .secondary : .orange)
-                                Text(vm.errorMessage == nil ? "没有 Workers 脚本" : "加载失败")
-                                    .foregroundColor(.secondary)
-                                if let error = vm.errorMessage {
-                                    Text(error)
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                        .multilineTextAlignment(.center)
-                                    Button("重试") { Task { await vm.load() } }
-                                        .buttonStyle(.bordered)
+                            if let error = vm.errorMessage {
+                                StatePlaceholder(
+                                    icon: "exclamationmark.triangle",
+                                    title: "加载失败",
+                                    detail: error,
+                                    tint: .orange
+                                ) {
+                                    Task { await vm.load() }
                                 }
+                            } else {
+                                StatePlaceholder(
+                                    icon: "bolt",
+                                    title: "没有 Workers 脚本",
+                                    detail: "确认凭证已授予 Workers Scripts Read 权限",
+                                    tint: CFTheme.orange
+                                )
                             }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 28)
                         }
 
                         ForEach(filtered) { worker in
@@ -79,11 +79,11 @@ struct WorkersView: View {
                                 routeScopes: vm.routes.filter { $0.route.script == worker.id }
                             )) {
                                 HStack(spacing: 12) {
-                                    Image(systemName: "bolt.fill")
-                                        .foregroundColor(.orange)
-                                    VStack(alignment: .leading, spacing: 3) {
+                                    BrandBadge(icon: "bolt.fill", side: 40)
+                                    VStack(alignment: .leading, spacing: 4) {
                                         Text(worker.displayName)
-                                            .font(.headline)
+                                            .font(.subheadline.weight(.semibold))
+                                            .lineLimit(1)
                                         Text("更新 \(worker.modifiedSummary)")
                                             .font(.caption)
                                             .foregroundColor(.secondary)
@@ -91,16 +91,10 @@ struct WorkersView: View {
                                     Spacer()
                                     let count = vm.routeCount(for: worker)
                                     if count > 0 {
-                                        Text("\(count) 路由")
-                                            .font(.caption2)
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 3)
-                                            .background(Color.green.opacity(0.12))
-                                            .foregroundColor(.green)
-                                            .cornerRadius(5)
+                                        StatusPill(text: "\(count) 路由", color: .green, systemImage: "arrow.turn.down.right")
                                     }
                                 }
-                                .padding(.vertical, 4)
+                                .padding(.vertical, 5)
                             }
                         }
                     }
@@ -143,6 +137,7 @@ struct WorkersView: View {
                 }
             }
             .navigationTitle("Workers")
+            .tint(CFTheme.orange)
             .searchable(text: $search, prompt: "搜索脚本")
             .refreshable { await vm.load() }
             .task { await vm.load() }
@@ -172,19 +167,7 @@ struct WorkersView: View {
             .sheet(isPresented: $showAccountPicker) {
                 AccountPickerView(vm: vm)
             }
-            .overlay(alignment: .bottom) {
-                if let toast = vm.toast {
-                    Text(toast)
-                        .font(.footnote)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(Color.black.opacity(0.78))
-                        .foregroundColor(.white)
-                        .cornerRadius(16)
-                        .padding(.bottom, 24)
-                        .transition(.opacity)
-                }
-            }
+            .cfToast(vm.toast)
         }
     }
 }
