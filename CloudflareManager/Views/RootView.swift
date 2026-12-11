@@ -18,14 +18,15 @@ struct RootView: View {
                         showAccountManager: $showAccountManager
                     )
                     .tabItem {
-                        Label("DNS", systemImage: "globe")
+                        Label("DNS", systemImage: "globe.americas.fill")
                     }
 
                     WorkersView(api: api, showAccountManager: $showAccountManager)
                         .tabItem {
-                            Label("Workers", systemImage: "bolt")
+                            Label("Workers", systemImage: "bolt.fill")
                         }
                 }
+                .tint(CFTheme.orange)
                 .id("\(account.id)-\(account.name)-\(account.mode)-\(account.token)-\(account.email)-\(account.globalKey)")
             } else {
                 AccountSetupView(store: store)
