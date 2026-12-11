@@ -48,17 +48,30 @@ struct WorkerDetailView: View {
                         Spacer()
                     }
                 } else if let source = source {
-                    Text(source)
-                        .font(.system(size: 11, design: .monospaced))
-                        .textSelection(.enabled)
-                        .contextMenu {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Label("index.js", systemImage: "doc.text")
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(CFTheme.orange)
+                            Spacer()
                             Button {
                                 UIPasteboard.general.string = source
                                 vm.showToast("源码已复制")
                             } label: {
-                                Label("复制全部", systemImage: "doc.on.doc")
+                                Image(systemName: "doc.on.doc")
+                                    .font(.caption)
                             }
+                            .buttonStyle(.plain)
                         }
+                        Text(source)
+                            .font(.system(size: 11, design: .monospaced))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(10)
+                            .background(Color(uiColor: .tertiarySystemBackground))
+                            .cornerRadius(8)
+                    }
+                    .padding(.vertical, 4)
 
                     Button {
                         showEditor = true
@@ -69,6 +82,8 @@ struct WorkerDetailView: View {
                             Spacer()
                         }
                     }
+                    .buttonStyle(.borderedProminent)
+                    .tint(CFTheme.orange)
                 } else if let error = sourceError {
                     VStack(spacing: 8) {
                         Text(error)
@@ -97,6 +112,7 @@ struct WorkerDetailView: View {
         }
         .navigationTitle(worker.displayName)
         .navigationBarTitleDisplayMode(.inline)
+        .tint(CFTheme.orange)
         .task { await loadSource() }
         .sheet(isPresented: $showEditor) {
             SourceEditorView(
