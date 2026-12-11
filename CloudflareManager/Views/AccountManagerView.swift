@@ -26,18 +26,32 @@ struct AccountManagerView: View {
 
                 Section(header: Text("已保存账号")) {
                     ForEach(store.accounts) { account in
+                        let isActive = account.id == store.activeID
                         HStack(spacing: 12) {
-                            Image(systemName: account.id == store.activeID ? "checkmark.circle.fill" : "circle")
-                                .foregroundColor(account.id == store.activeID ? .green : .secondary)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(account.displayName)
-                                    .font(.headline)
+                            BrandBadge(
+                                icon: "person.fill",
+                                side: 40,
+                                gradient: isActive
+                                    ? CFTheme.brand
+                                    : LinearGradient(colors: [.gray.opacity(0.55), .gray.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                            )
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: 6) {
+                                    Text(account.displayName)
+                                        .font(.subheadline.weight(.semibold))
+                                    if isActive {
+                                        StatusPill(text: "当前", color: CFTheme.orange)
+                                    }
+                                }
                                 Text(account.credentialSummary)
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                                     .lineLimit(1)
                             }
                             Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(.secondary.opacity(0.5))
                         }
                         .contentShape(Rectangle())
                         .onTapGesture {
@@ -73,6 +87,7 @@ struct AccountManagerView: View {
             }
             .navigationTitle("账号管理")
             .navigationBarTitleDisplayMode(.inline)
+            .tint(CFTheme.orange)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     HStack {
