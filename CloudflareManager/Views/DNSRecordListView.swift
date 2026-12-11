@@ -26,17 +26,19 @@ struct DNSRecordListView: View {
         List {
             Section(header: Text("共 \(vm.records.count) 条记录")) {
                 ForEach(vm.records) { record in
-                    HStack(spacing: 10) {
+                    HStack(spacing: 11) {
                         Text(record.type)
-                            .font(.caption.bold())
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
-                            .background(Color.blue.opacity(0.12))
-                            .cornerRadius(5)
+                            .font(.caption2.bold())
+                            .frame(minWidth: 40)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 5)
+                            .background(CFTheme.typeColor(record.type).opacity(0.14))
+                            .foregroundColor(CFTheme.typeColor(record.type))
+                            .cornerRadius(7)
 
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(record.name)
-                                .font(.subheadline)
+                                .font(.subheadline.weight(.medium))
                                 .lineLimit(1)
                             Text(record.content)
                                 .font(.caption)
@@ -47,11 +49,10 @@ struct DNSRecordListView: View {
                         Spacer()
 
                         if record.proxied == true {
-                            Image(systemName: "cloud.fill")
-                                .foregroundColor(.orange)
-                                .font(.caption)
+                            StatusPill(text: "代理", color: CFTheme.orange, systemImage: "cloud.fill")
                         }
                     }
+                    .padding(.vertical, 3)
                     .contentShape(Rectangle())
                     .onTapGesture { editing = record }
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -66,21 +67,10 @@ struct DNSRecordListView: View {
         }
         .navigationTitle(zone.name)
         .navigationBarTitleDisplayMode(.inline)
+        .tint(CFTheme.orange)
         .task { await vm.load() }
         .refreshable { await vm.load() }
-        .overlay(alignment: .bottom) {
-            if let toast = vm.toast {
-                Text(toast)
-                    .font(.footnote)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(Color.black.opacity(0.78))
-                    .foregroundColor(.white)
-                    .cornerRadius(16)
-                    .padding(.bottom, 24)
-                    .transition(.opacity)
-            }
-        }
+        .cfToast(vm.toast)
         .alert("清除缓存", isPresented: $showPurgeConfirm) {
             Button("取消", role: .cancel) {}
             Button("确认清除", role: .destructive) {
@@ -99,9 +89,10 @@ struct DNSRecordListView: View {
                 HStack(spacing: 16) {
                     Button { showPurgeConfirm = true } label: {
                         Image(systemName: "flame")
+                            .foregroundColor(.orange)
                     }
                     Button { showAdd = true } label: {
-                        Image(systemName: "plus")
+                        Image(systemName: "plus.circle.fill")
                     }
                 }
             }
