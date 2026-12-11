@@ -12,6 +12,28 @@ struct AuthView: View {
     var body: some View {
         NavigationView {
             Form {
+                Section {
+                    VStack(spacing: 12) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 22)
+                                .fill(CFTheme.brand)
+                                .frame(width: 78, height: 78)
+                                .shadow(color: CFTheme.orange.opacity(0.35), radius: 12, x: 0, y: 6)
+                            Image(systemName: "bolt.fill")
+                                .font(.system(size: 38, weight: .semibold))
+                                .foregroundColor(.white)
+                        }
+                        Text("CF Manager")
+                            .font(.title2.bold())
+                        Text("配置 Cloudflare 账号以开始管理域名与 Workers")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                }
+
                 Section(
                     header: Text("账号名称"),
                     footer: Text("用一个容易分辨的名字区分多个 Cloudflare 账号。")
@@ -66,10 +88,15 @@ struct AuthView: View {
                 Section {
                     Button(action: save) {
                         Text(isNew ? "添加账号" : "保存")
+                            .font(.headline)
                             .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
                     }
+                    .buttonStyle(.borderedProminent)
+                    .tint(CFTheme.orange)
                 }
             }
+            .tint(CFTheme.orange)
             .navigationTitle(isNew ? "添加账号" : "编辑账号")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
