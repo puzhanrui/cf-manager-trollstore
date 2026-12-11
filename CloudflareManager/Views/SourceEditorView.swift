@@ -44,12 +44,12 @@ struct SourceEditorView: View {
                     .font(.system(size: 12, design: .monospaced))
                     .autocapitalization(.none)
                     .disableAutocorrection(true)
-                    .padding(.horizontal, 4)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 4)
-                            .stroke(Color.gray.opacity(0.25), lineWidth: 0.5)
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(CFTheme.orange.opacity(0.35), lineWidth: 1)
                     )
-                    .padding(8)
+                    .cornerRadius(10)
+                    .padding(10)
 
                 HStack {
                     Text("\(text.count) 字符")
