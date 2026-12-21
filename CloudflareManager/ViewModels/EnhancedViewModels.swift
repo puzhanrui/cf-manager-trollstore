@@ -11,7 +11,7 @@ extension DNSRecordViewModel {
             let deletedIDs = Set(records.filter { r in
                 !summary.failures.contains { $0.hasPrefix(r.id) }
             }.map { $0.id })
-            records.removeAll { deletedIDs.contains($0.id) }
+            self.records.removeAll { deletedIDs.contains($0.id) }
             showToast("已删除 \(summary.succeeded) 条记录")
         }
         if !summary.failures.isEmpty {
@@ -306,6 +306,10 @@ final class KVViewModel: ObservableObject {
 
     init(api: CloudflareAPI) {
         self.api = api
+    }
+
+    var selectedAccount: CFAccountInfo? {
+        accounts.first { $0.id == selectedAccountID }
     }
 
     func load() async {
