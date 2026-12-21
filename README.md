@@ -8,8 +8,15 @@ iOS 15.0+ 原生 SwiftUI App，未签名 IPA，专为巨魔（TrollStore）安�
 - API Token / Global API Key 双认证（凭证仅保存在本机）
 - 域名（Zone）列表、搜索、下拉刷新、凭证连通性检测
 - DNS 记录新增、编辑、删除、类型/TTL/优先级/代理开关
-- 一键清除指定域名的全部缓存
+- **DNS 增强**：按名称/内容/类型搜索、全选批量删除、BIND 格式批量导入与导出备份
+- 一键清除指定域名的全部缓存，以及**按 URL 精确清缓存**
+- **域名设置**：暂停/恢复解析、开发模式、SSL 加密模式、Always Use HTTPS、自动 HTTPS 重写、IPv6 开关
+- **安全与规则**：近 7 天流量概览（请求/缓存/带宽/威胁）、防火墙规则增删改、Page Rules 管理
 - **Workers 管理**（底部 Workers 标签）：脚本列表、**源码在线编辑与部署**、路由绑定/停用/删除、脚本删除
+- **Workers 增强**：环境变量 / Secrets 管理（增改删）
+- **KV 存储**（底部 KV 标签）：命名空间管理、键值读写删
+
+> 兼容：iOS 15.0+，已在 **iOS 15.3.1 + TrollStore** 环境验证。新增功能仅使用 iOS 15 及以下的 API。
 
 ## 从零拿到 IPA（无需 Mac）
 
@@ -77,6 +84,44 @@ iOS 15.3 在巨魔支持范围内。安装后桌面出现 **CF Manager**。
 
 > 注意：Workers 脚本没有独立的"启用/禁用"开关，绑定路由即生效，删除路由即停用。
 
+### 本次新增功能用法
+
+**DNS 增强**（DNS 标签 → 进入某个域名）
+- 顶部搜索框可按名称 / 内容 / 类型过滤记录
+- 点左上角「选择」进入多选，全选后可批量删除
+- 工具栏 ⬆⬇ 图标打开「批量导入 / 导出」：
+  - 导入：粘贴 BIND / zone 文件文本，自动识别 `$ORIGIN`、`$TTL`、`@`、相对名称、MX/SRV 优先级，逐条创建并汇总结果
+  - 导出：将当前全部记录生成 BIND 文本，可一键复制备份
+
+**域名设置**（DNS 标签 → 进入域名 → 齿轮图标 ⚙）
+- 暂停 / 恢复整个域名的 DNS 解析；切换开发模式、SSL 模式、Always Use HTTPS 等开关
+
+**安全与规则**（DNS 标签 → 进入域名 → 盾牌图标 🛡）
+- 近 7 天流量概览、防火墙规则新建/删除、Page Rules 新建/删除/点按切换启用状态
+- 「按 URL 清除缓存」可精确清除指定资源
+
+**Workers Secrets**（Workers → 点某个脚本 → 环境变量 / Secrets）
+- 新增 / 修改 / 删除变量；变量值不会回显，同名保存即覆盖
+
+**KV 存储**（底部 KV 标签）
+- 新建 / 删除命名空间；进入命名空间后新增 / 修改 / 删除键值
+
+### 新增功能所需 Token 权限
+
+在原有权限基础上，按需追加（或在「我的个人资料 → API 令牌」创建专用 Token）：
+
+| 功能 | 需要的权限 |
+|---|---|
+| 域名设置 | `Zone - Zone - Edit`、`Zone - Settings - Edit` |
+| 防火墙规则 | `Zone - Firewall Rules - Edit` |
+| Page Rules | `Zone - Page Rules - Edit` |
+| 流量统计 | `Zone - Analytics - Read`（原 Zone Analytics） |
+| 按 URL 清缓存 | `Zone - Cache Purge - Clear`（已包含） |
+| Workers Secrets | `Workers Scripts - Edit` |
+| KV 命名空间 | `Workers KV Storage - Edit` |
+
+> 使用 Global API Key 时拥有全部权限，无需单独配置，但权限极高，公共设备上慎用。
+
 ## 常见问题
 
 | 现象 | 处理 |
@@ -90,6 +135,9 @@ iOS 15.3 在巨魔支持范围内。安装后桌面出现 **CF Manager**。
 | Workers 源码加载失败 | 确认 Token 有 Workers Scripts Read 权限；脚本名含特殊字符时接口会做 URL 编码 |
 | 保存源码报 10021 SyntaxError | 代码语法有误，Cloudflare 拒绝部署；检查括号、import 路径后再试 |
 | 保存源码报 10000/10003 | Token 缺少 Workers Scripts Write 权限，需重新生成 Token |
+| 域名设置/防火墙/Page Rules 报 10000 | Token 缺少对应 Edit 权限，见上方「新增功能所需 Token 权限」 |
+| KV 标签为空或报错 | Token 缺少 Workers KV Storage 权限，或账户下无 KV 命名空间 |
+| 流量统计显示「暂无数据」 | Token 缺少 Analytics 读取权限，或该域名流量过低 |
 
 ## 本地构建（有 Mac 时）
 
@@ -104,3 +152,34 @@ chmod +x build-local.sh
 
 所有账号凭证存在 App 沙箱的 UserDefaults 中（旧版单账号数据会自动迁移），不会发送到任何第三方服务器，
 仅用于直连 `api.cloudflare.com`。Global API Key 权限极高，公共设备上慎用。
+
+## 源码结构与二次开发
+
+项目为 SwiftUI + MVVM，用 XcodeGen 生成工程（`project.yml` 的 `sources` 指向整个 `CloudflareManager` 目录，**新增 .swift 文件会自动纳入，无需改工程配置**）。
+
+```
+CloudflareManager/
+├── Models/
+│   ├── AccountModels.swift        # 账号、凭证存储
+│   ├── CloudflareModels.swift     # Zone / DNS / API 信封
+│   ├── WorkerModels.swift         # Workers / 路由 / 上传 metadata
+│   └── EnhancedModels.swift       # 新增：设置值/BIND解析/防火墙/PageRules/统计/Secrets/KV
+├── Services/
+│   ├── CloudflareAPI.swift        # 核心请求构造与基础接口
+│   └── CloudflareAPI+Enhanced.swift # 新增：DNS批量/设置/安全/Secrets/KV 接口
+├── ViewModels/
+│   ├── ViewModels.swift           # Zone / DNS 列表逻辑
+│   ├── WorkersViewModel.swift     # Workers 逻辑
+│   └── EnhancedViewModels.swift   # 新增：设置/安全/Secrets/KV 逻辑
+└── Views/                         # 全部界面（新增 *ImportView / *SettingsView / SecurityView / KVView / SecretsView）
+```
+
+扩展一个新功能的标准做法：
+1. 在 `Models/` 加数据结构（`Codable` + `Identifiable`）
+2. 在 `CloudflareAPI*.swift` 加接口，复用 `makeRequest` / `perform` / `decodeFull` / `validateOnly`
+3. 在 `ViewModels/` 加 `@MainActor ObservableObject`
+4. 在 `Views/` 加界面并接到 `RootView` 或对应详情页的入口
+
+### 授权说明
+
+原仓库未附带 LICENSE 文件。本项目为个人自用 / 学习改造；如需公开发布或商用，请先与原作者确认授权。

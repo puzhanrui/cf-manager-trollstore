@@ -25,6 +25,11 @@ struct RootView: View {
                         .tabItem {
                             Label("Workers", systemImage: "bolt.fill")
                         }
+
+                    KVView(api: api, showAccountManager: $showAccountManager)
+                        .tabItem {
+                            Label("KV", systemImage: "tray.full.fill")
+                        }
                 }
                 .tint(CFTheme.orange)
                 .id("\(account.id)-\(account.name)-\(account.mode)-\(account.token)-\(account.email)-\(account.globalKey)")

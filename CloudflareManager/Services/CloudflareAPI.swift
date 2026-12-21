@@ -43,7 +43,7 @@ final class CloudflareAPI {
 
     // MARK: - 请求构造
 
-    private func makeRequest(path: String, method: String = "GET", body: Encodable? = nil) throws -> URLRequest {
+    func makeRequest(path: String, method: String = "GET", body: Encodable? = nil) throws -> URLRequest {
         guard let url = URL(string: base + path) else {
             throw CFServiceError.invalidURL
         }
@@ -68,7 +68,7 @@ final class CloudflareAPI {
 
     // MARK: - 通用处理
 
-    private func perform(_ request: URLRequest) async throws -> Data {
+    func perform(_ request: URLRequest) async throws -> Data {
         let data: Data
         let response: URLResponse
         do {
@@ -86,14 +86,14 @@ final class CloudflareAPI {
         return data
     }
 
-    private func validate(success: Bool, errors: [CFAPIError]) throws {
+    func validate(success: Bool, errors: [CFAPIError]) throws {
         guard success, errors.isEmpty else {
             let messages = errors.map { "\($0.code): \($0.message)" }
             throw CFServiceError.cloudflare(messages.isEmpty ? ["接口返回失败，请检查凭证权限"] : messages)
         }
     }
 
-    private func decodeFull<T: Decodable>(_ data: Data, as type: T.Type) throws -> (result: T, info: CFResultInfo?) {
+    func decodeFull<T: Decodable>(_ data: Data, as type: T.Type) throws -> (result: T, info: CFResultInfo?) {
         let envelope: CFEnvelope<T>
         do {
             envelope = try JSONDecoder().decode(CFEnvelope<T>.self, from: data)
@@ -108,7 +108,7 @@ final class CloudflareAPI {
         return (result, envelope.resultInfo)
     }
 
-    private func validateOnly(_ data: Data) throws {
+    func validateOnly(_ data: Data) throws {
         let envelope: CFEnvelope<CFEmptyResult>
         do {
             envelope = try JSONDecoder().decode(CFEnvelope<CFEmptyResult>.self, from: data)

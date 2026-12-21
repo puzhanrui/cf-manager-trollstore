@@ -8,11 +8,27 @@ struct DNSRecordListView: View {
     @State private var showAdd = false
     @State private var editing: CFDNSRecord?
     @State private var showPurgeConfirm = false
+    @State private var showImportExport = false
+    @State private var showSettings = false
+    @State private var showSecurity = false
+    @State private var search = ""
+    @State private var selection = Set<String>()
+    @State private var showBatchDeleteConfirm = false
 
     init(zone: CFZone, api: CloudflareAPI) {
         self.zone = zone
         self.api = api
         _vm = StateObject(wrappedValue: DNSRecordViewModel(api: api, zoneID: zone.id))
+    }
+
+    private var filtered: [CFDNSRecord] {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return vm.records }
+        return vm.records.filter {
+            $0.name.localizedCaseInsensitiveContains(query) ||
+            $0.content.localizedCaseInsensitiveContains(query) ||
+            $0.type.localizedCaseInsensitiveContains(query)
+        }
     }
 
     private var errorBinding: Binding<Bool> {
@@ -25,8 +41,14 @@ struct DNSRecordListView: View {
     var body: some View {
         List {
             Section(header: Text("共 \(vm.records.count) 条记录")) {
-                ForEach(vm.records) { record in
+                ForEach(filtered) { record in
                     HStack(spacing: 11) {
+                        if !selection.isEmpty {
+                            Image(systemName: selection.contains(record.id) ? "checkmark.circle.fill" : "circle")
+                                .foregroundColor(selection.contains(record.id) ? CFTheme.orange : .secondary)
+                                .onTapGesture { toggle(record) }
+                        }
+
                         Text(record.type)
                             .font(.caption2.bold())
                             .frame(minWidth: 40)
@@ -54,7 +76,13 @@ struct DNSRecordListView: View {
                     }
                     .padding(.vertical, 3)
                     .contentShape(Rectangle())
-                    .onTapGesture { editing = record }
+                    .onTapGesture {
+                        if selection.isEmpty {
+                            editing = record
+                        } else {
+                            toggle(record)
+                        }
+                    }
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) {
                             Task { await vm.delete(record) }
@@ -68,6 +96,7 @@ struct DNSRecordListView: View {
         .navigationTitle(zone.name)
         .navigationBarTitleDisplayMode(.inline)
         .tint(CFTheme.orange)
+        .searchable(text: $search, prompt: "搜索名称 / 内容 / 类型")
         .task { await vm.load() }
         .refreshable { await vm.load() }
         .cfToast(vm.toast)
@@ -79,6 +108,17 @@ struct DNSRecordListView: View {
         } message: {
             Text("将清除 \(zone.name) 的全部缓存，此操作不可撤销。")
         }
+        .alert("批量删除", isPresented: $showBatchDeleteConfirm) {
+            Button("取消", role: .cancel) {}
+            Button("删除 \(selection.count) 条", role: .destructive) {
+                Task {
+                    await vm.deleteMany(vm.records.filter { selection.contains($0.id) })
+                    selection.removeAll()
+                }
+            }
+        } message: {
+            Text("将删除选中的 \(selection.count) 条 DNS 记录，此操作不可撤销。")
+        }
         .alert("操作失败", isPresented: errorBinding) {
             Button("好", role: .cancel) {}
         } message: {
@@ -86,13 +126,39 @@ struct DNSRecordListView: View {
         }
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                HStack(spacing: 16) {
+                HStack(spacing: 14) {
+                    Button { showSettings = true } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    Button { showSecurity = true } label: {
+                        Image(systemName: "shield")
+                    }
+                    Button { showImportExport = true } label: {
+                        Image(systemName: "arrow.up.arrow.down")
+                    }
                     Button { showPurgeConfirm = true } label: {
-                        Image(systemName: "flame")
-                            .foregroundColor(.orange)
+                        Image(systemName: "flame").foregroundColor(.orange)
                     }
                     Button { showAdd = true } label: {
                         Image(systemName: "plus.circle.fill")
+                    }
+                }
+            }
+            ToolbarItem(placement: .navigationBarLeading) {
+                if !vm.records.isEmpty {
+                    Button(selection.isEmpty ? "选择" : "取消") {
+                        if selection.isEmpty {
+                            selection = Set(vm.records.map { $0.id })
+                        } else {
+                            selection.removeAll()
+                        }
+                    }
+                }
+            }
+            ToolbarItem(placement: .bottomBar) {
+                if !selection.isEmpty {
+                    Button(role: .destructive) { showBatchDeleteConfirm = true } label: {
+                        Label("删除选中 \(selection.count) 条", systemImage: "trash")
                     }
                 }
             }
@@ -106,6 +172,37 @@ struct DNSRecordListView: View {
             DNSRecordEditView(zone: zone, api: api, record: record) {
                 Task { await vm.load() }
             }
+        }
+        .sheet(isPresented: $showImportExport) {
+            DNSImportView(zone: zone, vm: vm)
+        }
+        .sheet(isPresented: $showSettings) {
+            NavigationView {
+                ZoneSettingsView(api: api, zone: zone)
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            Button("完成") { showSettings = false }
+                        }
+                    }
+            }
+        }
+        .sheet(isPresented: $showSecurity) {
+            NavigationView {
+                SecurityView(api: api, zone: zone)
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            Button("完成") { showSecurity = false }
+                        }
+                    }
+            }
+        }
+    }
+
+    private func toggle(_ record: CFDNSRecord) {
+        if selection.contains(record.id) {
+            selection.remove(record.id)
+        } else {
+            selection.insert(record.id)
         }
     }
 }

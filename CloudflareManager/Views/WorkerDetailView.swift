@@ -10,6 +10,7 @@ struct WorkerDetailView: View {
     @State private var sourceError: String?
     @State private var showDeleteConfirm = false
     @State private var showEditor = false
+    @State private var showSecrets = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -36,6 +37,24 @@ struct WorkerDetailView: View {
                         Text(scope.zoneName)
                             .font(.caption2)
                             .foregroundColor(.secondary)
+                    }
+                }
+            }
+
+            Section(header: Text("配置")) {
+                NavigationLink(destination: SecretsView(
+                    api: vm.api,
+                    accountID: vm.selectedAccountID ?? "",
+                    scriptName: worker.id
+                )) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "key.fill")
+                            .foregroundColor(CFTheme.orange)
+                        Text("环境变量 / Secrets")
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundColor(.secondary.opacity(0.5))
                     }
                 }
             }
