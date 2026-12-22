@@ -36,6 +36,32 @@ enum CFTheme {
     }
 }
 
+// MARK: - 全局应用设置（深色模式）
+@MainActor
+final class AppSettings: ObservableObject {
+    /// 0 = 跟随系统，1 = 浅色，2 = 深色
+    @Published var themeMode: Int
+
+    private let themeKey = "cf_theme_mode"
+
+    init() {
+        themeMode = UserDefaults.standard.integer(forKey: themeKey)
+    }
+
+    var colorScheme: ColorScheme? {
+        switch themeMode {
+        case 1: return .light
+        case 2: return .dark
+        default: return nil
+        }
+    }
+
+    func setThemeMode(_ mode: Int) {
+        themeMode = mode
+        UserDefaults.standard.set(mode, forKey: themeKey)
+    }
+}
+
 // MARK: - 品牌图标块
 struct BrandBadge: View {
     let icon: String

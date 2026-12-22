@@ -12,9 +12,15 @@ iOS 15.0+ 原生 SwiftUI App，未签名 IPA，专为巨魔（TrollStore）安�
 - 一键清除指定域名的全部缓存，以及**按 URL 精确清缓存**
 - **域名设置**：暂停/恢复解析、开发模式、SSL 加密模式、Always Use HTTPS、自动 HTTPS 重写、IPv6 开关
 - **安全与规则**：近 7 天流量概览（请求/缓存/带宽/威胁）、防火墙规则增删改、Page Rules 管理
-- **Workers 管理**（底部 Workers 标签）：脚本列表、**源码在线编辑与部署**、路由绑定/停用/删除、脚本删除
+- **安全与应急**（域名设置 → 更多管理）：Under Attack 模式一键开关、安全级别、IP 访问规则（拦截/挑战/放行）、Zone Lockdown
+- **SSL 与证书**（域名设置 → 更多管理）：DNSSEC 开关与 DS 记录、通用 SSL 开关、证书包状态、Origin CA 证书查看/吊销、CAA 记录管理
+- **缓存与性能**（域名设置 → 更多管理）：缓存级别、浏览器缓存 TTL、Brotli/HTTP3/0-RTT/Early Hints/Rocket Loader、Polish/Mirage、Cache Rules 增删
+- **Workers 管理**（底部 Workers 标签）：脚本列表、**源码在线编辑与部署**、路由绑定/停用/删除、脚本删除、Cron 定时触发管理
 - **Workers 增强**：环境变量 / Secrets 管理（增改删）
 - **KV 存储**（底部 KV 标签）：命名空间管理、键值读写删
+- **更多**（底部更多标签）：Pages 项目列表、R2 存储桶列表、Queues 队列列表
+- **深色模式**：跟随系统 / 浅色 / 深色（更多 → 外观与 Token 自检）
+- **Token 权限自检**：逐一探测凭证对各接口的权限，定位「功能不可用」原因
 
 > 兼容：iOS 15.0+，已在 **iOS 15.3.1 + TrollStore** 环境验证。新增功能仅使用 iOS 15 及以下的 API。
 
@@ -119,6 +125,18 @@ iOS 15.3 在巨魔支持范围内。安装后桌面出现 **CF Manager**。
 | 按 URL 清缓存 | `Zone - Cache Purge - Clear`（已包含） |
 | Workers Secrets | `Workers Scripts - Edit` |
 | KV 命名空间 | `Workers KV Storage - Edit` |
+| 安全与应急（Under Attack / 安全级别） | `Zone - Zone Settings - Edit` |
+| IP 访问规则 / Zone Lockdown | `Zone - Firewall Services - Edit` |
+| DNSSEC | `Zone - DNSSEC - Edit` |
+| 通用 SSL / 证书包 | `Zone - SSL and Certificates - Read`（修改需 Edit） |
+| Origin CA 证书 | `Origin CA - Read`（吊销需 Edit，无权限不影响其他功能） |
+| 缓存规则 Cache Rules | `Zone - Cache Rules - Edit`（或 `Zone - Zone - Edit`） |
+| 缓存级别 / TTL / 压缩等 | `Zone - Settings - Edit` |
+| Pages 项目 | `Cloudflare Pages - Read` |
+| R2 存储桶 | `Workers R2 Storage - Read` |
+| Queues 队列 | `Queues - Read` |
+| Cron 定时触发 | `Workers Scripts - Edit` |
+| Token 权限自检 | 无需额外权限（仅只读探测） |
 
 > 使用 Global API Key 时拥有全部权限，无需单独配置，但权限极高，公共设备上慎用。
 
@@ -138,6 +156,10 @@ iOS 15.3 在巨魔支持范围内。安装后桌面出现 **CF Manager**。
 | 域名设置/防火墙/Page Rules 报 10000 | Token 缺少对应 Edit 权限，见上方「新增功能所需 Token 权限」 |
 | KV 标签为空或报错 | Token 缺少 Workers KV Storage 权限，或账户下无 KV 命名空间 |
 | 流量统计显示「暂无数据」 | Token 缺少 Analytics 读取权限，或该域名流量过低 |
+| 安全与应急 / SSL / 缓存页面部分为空 | 多为对应权限未授予；可到「更多 → 外观与 Token 自检」查看具体哪项失败 |
+| Cache Rules 保存报错 | Token 缺少 Cache Rules 编辑权限；或表达式语法不被接受（可先用简单表达式测试） |
+| Pages / R2 / Queues 读取失败 | Token 未授予对应 Read 权限，或该账户未开通该产品 |
+| CAA 自动添加失败 | 少数账户禁止通过 API 写入 CAA，可在 DNS 页面手动新增 CAA 记录 |
 
 ## 本地构建（有 Mac 时）
 
@@ -163,15 +185,18 @@ CloudflareManager/
 │   ├── AccountModels.swift        # 账号、凭证存储
 │   ├── CloudflareModels.swift     # Zone / DNS / API 信封
 │   ├── WorkerModels.swift         # Workers / 路由 / 上传 metadata
-│   └── EnhancedModels.swift       # 新增：设置值/BIND解析/防火墙/PageRules/统计/Secrets/KV
+│   ├── EnhancedModels.swift       # 设置值/BIND解析/防火墙/PageRules/统计/Secrets/KV
+│   └── AdvancedModels.swift       # 新增：IP规则/Lockdown/DNSSEC/证书/缓存规则/Pages/R2/Queues/Cron
 ├── Services/
 │   ├── CloudflareAPI.swift        # 核心请求构造与基础接口
-│   └── CloudflareAPI+Enhanced.swift # 新增：DNS批量/设置/安全/Secrets/KV 接口
+│   ├── CloudflareAPI+Enhanced.swift # DNS批量/设置/安全/Secrets/KV 接口
+│   └── CloudflareAPI+Advanced.swift # 新增：应急/SSL/缓存规则/生态/Token 接口
 ├── ViewModels/
 │   ├── ViewModels.swift           # Zone / DNS 列表逻辑
 │   ├── WorkersViewModel.swift     # Workers 逻辑
-│   └── EnhancedViewModels.swift   # 新增：设置/安全/Secrets/KV 逻辑
-└── Views/                         # 全部界面（新增 *ImportView / *SettingsView / SecurityView / KVView / SecretsView）
+│   ├── EnhancedViewModels.swift   # 设置/安全/Secrets/KV 逻辑
+│   └── AdvancedViewModels.swift   # 新增：安全应急/SSL/缓存/生态/Cron/Token自检逻辑
+└── Views/                         # 全部界面（含 SecurityEmergencyView / SSLCertificatesView / CachePerformanceView / MoreView / SettingsView / WorkerCronView）
 ```
 
 扩展一个新功能的标准做法：

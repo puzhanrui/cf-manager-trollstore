@@ -3,11 +3,15 @@ import SwiftUI
 /// 域名级设置：暂停、开发模式、SSL、Always HTTPS 等
 struct ZoneSettingsView: View {
     @StateObject private var vm: ZoneSettingsViewModel
+    private let api: CloudflareAPI
+    private let zone: CFZone
 
     @State private var showPauseConfirm = false
     @State private var pendingPause = false
 
     init(api: CloudflareAPI, zone: CFZone) {
+        self.api = api
+        self.zone = zone
         _vm = StateObject(wrappedValue: ZoneSettingsViewModel(api: api, zone: zone))
     }
 
@@ -89,6 +93,19 @@ struct ZoneSettingsView: View {
                                 .lineLimit(1)
                         }
                     }
+                }
+            }
+
+            Section(header: Text("更多管理"),
+                    footer: Text("这些设置修改后通常立即生效，部分需等待 Cloudflare 全网同步。")) {
+                NavigationLink(destination: SecurityEmergencyView(api: api, zone: zone)) {
+                    Label("安全与应急", systemImage: "shield.lefthalf.filled")
+                }
+                NavigationLink(destination: SSLCertificatesView(api: api, zone: zone)) {
+                    Label("SSL 与证书", systemImage: "lock.shield")
+                }
+                NavigationLink(destination: CachePerformanceView(api: api, zone: zone)) {
+                    Label("缓存与性能", systemImage: "speedometer")
                 }
             }
         }

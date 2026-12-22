@@ -57,6 +57,21 @@ struct WorkerDetailView: View {
                             .foregroundColor(.secondary.opacity(0.5))
                     }
                 }
+                NavigationLink(destination: WorkerCronView(
+                    api: vm.api,
+                    accountID: vm.selectedAccountID ?? "",
+                    scriptName: worker.id
+                )) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "clock.fill")
+                            .foregroundColor(CFTheme.orange)
+                        Text("Cron 定时触发")
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundColor(.secondary.opacity(0.5))
+                    }
+                }
             }
 
             Section(header: Text("源码")) {

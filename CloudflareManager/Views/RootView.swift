@@ -30,6 +30,11 @@ struct RootView: View {
                         .tabItem {
                             Label("KV", systemImage: "tray.full.fill")
                         }
+
+                    MoreView(api: api, showAccountManager: $showAccountManager)
+                        .tabItem {
+                            Label("更多", systemImage: "square.grid.2x2.fill")
+                        }
                 }
                 .tint(CFTheme.orange)
                 .id("\(account.id)-\(account.name)-\(account.mode)-\(account.token)-\(account.email)-\(account.globalKey)")

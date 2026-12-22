@@ -1,0 +1,635 @@
+import SwiftUI
+
+// MARK: - 安全与应急
+
+@MainActor
+final class SecurityEmergencyViewModel: ObservableObject {
+    @Published var settings: [CFZoneSetting] = []
+    @Published var ipRules: [CFIPAccessRule] = []
+    @Published var lockdowns: [CFZoneLockdown] = []
+    @Published var isLoading = false
+    @Published var errorMessage: String?
+    @Published var toast: String?
+
+    let api: CloudflareAPI
+    let zone: CFZone
+
+    init(api: CloudflareAPI, zone: CFZone) {
+        self.api = api
+        self.zone = zone
+    }
+
+    var securityLevel: String {
+        settings.first { $0.id == "security_level" }?.value.description ?? "medium"
+    }
+
+    func load() async {
+        isLoading = true
+        defer { isLoading = false }
+        settings = (try? await api.fetchZoneSettings(zoneID: zone.id)) ?? settings
+        ipRules = (try? await api.fetchIPAccessRules(zoneID: zone.id)) ?? ipRules
+        lockdowns = (try? await api.fetchZoneLockdowns(zoneID: zone.id)) ?? lockdowns
+    }
+
+    func setSecurityLevel(_ level: String) async {
+        do {
+            let updated = try await api.updateZoneSetting(
+                zoneID: zone.id,
+                settingID: "security_level",
+                value: .string(level)
+            )
+            if let index = settings.firstIndex(where: { $0.id == "security_level" }) {
+                settings[index] = updated
+            } else {
+                settings.append(updated)
+            }
+            showToast(level == "under_attack" ? "已开启 Under Attack 模式" : "安全级别已更新")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func addIPRule(mode: String, target: String, value: String, notes: String) async -> Bool {
+        let draft = CFIPAccessRuleDraft(
+            mode: mode,
+            notes: notes,
+            configuration: CFIPAccessRuleConfigurationDraft(target: target, value: value)
+        )
+        do {
+            try await api.createIPAccessRule(zoneID: zone.id, draft: draft)
+            ipRules = (try? await api.fetchIPAccessRules(zoneID: zone.id)) ?? ipRules
+            showToast("访问规则已添加")
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func deleteIPRule(_ rule: CFIPAccessRule) async {
+        do {
+            try await api.deleteIPAccessRule(zoneID: zone.id, ruleID: rule.id)
+            ipRules.removeAll { $0.id == rule.id }
+            showToast("规则已删除")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func addLockdown(description: String, urls: [String], ips: [String]) async -> Bool {
+        let draft = CFZoneLockdownDraft(
+            description: description,
+            urls: urls,
+            configurations: ips.map { CFZoneLockdownConfigurationDraft(target: "ip", value: $0) },
+            paused: false
+        )
+        do {
+            try await api.createZoneLockdown(zoneID: zone.id, draft: draft)
+            lockdowns = (try? await api.fetchZoneLockdowns(zoneID: zone.id)) ?? lockdowns
+            showToast("Zone Lockdown 已创建")
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func deleteLockdown(_ item: CFZoneLockdown) async {
+        do {
+            try await api.deleteZoneLockdown(zoneID: zone.id, lockdownID: item.id)
+            lockdowns.removeAll { $0.id == item.id }
+            showToast("Lockdown 已删除")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func showToast(_ message: String) {
+        toast = message
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            if toast == message { toast = nil }
+        }
+    }
+}
+
+// MARK: - SSL 与证书
+
+@MainActor
+final class SSLCertificatesViewModel: ObservableObject {
+    @Published var dnssec: CFDNSSEC?
+    @Published var universalEnabled: Bool?
+    @Published var certPacks: [CFCertificatePack] = []
+    @Published var originCerts: [CFOriginCACertificate] = []
+    @Published var caaRecords: [CFDNSRecord] = []
+    @Published var isLoading = false
+    @Published var errorMessage: String?
+    @Published var toast: String?
+
+    let api: CloudflareAPI
+    let zone: CFZone
+
+    init(api: CloudflareAPI, zone: CFZone) {
+        self.api = api
+        self.zone = zone
+    }
+
+    var dnssecActive: Bool { dnssec?.status == "active" }
+
+    func load() async {
+        isLoading = true
+        defer { isLoading = false }
+        dnssec = try? await api.fetchDNSSEC(zoneID: zone.id)
+        universalEnabled = (try? await api.fetchUniversalSSL(zoneID: zone.id))?.enabled
+        certPacks = (try? await api.fetchCertificatePacks(zoneID: zone.id)) ?? []
+        originCerts = (try? await api.fetchOriginCACertificates(zoneID: zone.id)) ?? []
+        let records = (try? await api.fetchRecords(zoneID: zone.id)) ?? []
+        caaRecords = records.filter { $0.type.uppercased() == "CAA" }
+    }
+
+    func toggleDNSSEC() async {
+        let target = !dnssecActive
+        do {
+            dnssec = try await api.updateDNSSEC(zoneID: zone.id, active: target)
+            showToast(target ? "DNSSEC 已开启" : "DNSSEC 已关闭")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func toggleUniversalSSL() async {
+        let target = !(universalEnabled ?? false)
+        do {
+            let updated = try await api.updateUniversalSSL(zoneID: zone.id, enabled: target)
+            universalEnabled = updated.enabled ?? target
+            showToast(target ? "通用 SSL 已开启" : "通用 SSL 已关闭")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func revokeOriginCert(_ cert: CFOriginCACertificate) async {
+        guard let certID = cert.id else {
+            errorMessage = "无法确定证书 ID"
+            return
+        }
+        do {
+            try await api.revokeOriginCACertificate(certID: certID)
+            originCerts.removeAll { $0.uid == cert.uid }
+            showToast("证书已吊销")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func addCAA(issuer: String) async -> Bool {
+        let trimmed = issuer.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            errorMessage = "签发机构不能为空"
+            return false
+        }
+        let draft = DNSRecordDraft(
+            type: "CAA",
+            name: zone.name,
+            content: "0 issue \"\(trimmed)\"",
+            ttl: 1,
+            proxied: false,
+            priority: nil
+        )
+        do {
+            _ = try await api.createRecord(zoneID: zone.id, draft: draft)
+            let records = (try? await api.fetchRecords(zoneID: zone.id)) ?? []
+            caaRecords = records.filter { $0.type.uppercased() == "CAA" }
+            showToast("CAA 记录已添加")
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func deleteCAA(_ record: CFDNSRecord) async {
+        do {
+            try await api.deleteRecord(zoneID: zone.id, recordID: record.id)
+            caaRecords.removeAll { $0.id == record.id }
+            showToast("CAA 记录已删除")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func showToast(_ message: String) {
+        toast = message
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            if toast == message { toast = nil }
+        }
+    }
+}
+
+// MARK: - 缓存与性能
+
+@MainActor
+final class CachePerformanceViewModel: ObservableObject {
+    @Published var settings: [CFZoneSetting] = []
+    @Published var rulesetID: String?
+    @Published var rules: [CFCacheRule] = []
+    @Published var isLoading = false
+    @Published var errorMessage: String?
+    @Published var toast: String?
+
+    let api: CloudflareAPI
+    let zone: CFZone
+
+    init(api: CloudflareAPI, zone: CFZone) {
+        self.api = api
+        self.zone = zone
+    }
+
+    func setting(_ id: String) -> CFZoneSetting? {
+        settings.first { $0.id == id }
+    }
+
+    func load() async {
+        isLoading = true
+        defer { isLoading = false }
+        settings = (try? await api.fetchZoneSettings(zoneID: zone.id)) ?? settings
+        do {
+            let ruleset = try await api.fetchCacheRuleset(zoneID: zone.id)
+            rulesetID = ruleset.id
+            rules = ruleset.rules ?? []
+        } catch {
+            rulesetID = nil
+            rules = []
+        }
+    }
+
+    func update(id: String, value: CFSettingValue) async {
+        do {
+            let updated = try await api.updateZoneSetting(zoneID: zone.id, settingID: id, value: value)
+            if let index = settings.firstIndex(where: { $0.id == id }) {
+                settings[index] = updated
+            } else {
+                settings.append(updated)
+            }
+            showToast("设置已更新")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func addCacheRule(expression: String, description: String, bypass: Bool, edgeTTL: Int, browserTTL: Int) async -> Bool {
+        let params: CFCacheRuleActionParameters
+        if bypass {
+            params = CFCacheRuleActionParameters(cache: false, edgeTTL: nil, browserTTL: nil)
+        } else {
+            params = CFCacheRuleActionParameters(
+                cache: true,
+                edgeTTL: CFCacheTTL(mode: "override_origin", defaultValue: edgeTTL),
+                browserTTL: browserTTL > 0 ? CFCacheTTL(mode: "override_origin", defaultValue: browserTTL) : nil
+            )
+        }
+        let rule = CFCacheRuleCreate(
+            action: "set_cache_settings",
+            description: description,
+            expression: expression,
+            enabled: true,
+            actionParameters: params
+        )
+        do {
+            try await api.createCacheRule(zoneID: zone.id, rulesetID: rulesetID, rule: rule)
+            let ruleset = try await api.fetchCacheRuleset(zoneID: zone.id)
+            rulesetID = ruleset.id
+            rules = ruleset.rules ?? []
+            showToast("缓存规则已创建")
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func deleteCacheRule(_ rule: CFCacheRule) async {
+        guard let rulesetID = rulesetID, let ruleID = rule.ruleID else {
+            errorMessage = "无法确定规则 ID，请刷新后重试"
+            return
+        }
+        do {
+            try await api.deleteCacheRule(zoneID: zone.id, rulesetID: rulesetID, ruleID: ruleID)
+            rules.removeAll { $0.id == rule.id }
+            showToast("缓存规则已删除")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func showToast(_ message: String) {
+        toast = message
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            if toast == message { toast = nil }
+        }
+    }
+}
+
+// MARK: - Workers 生态（Pages / R2 / Queues）
+
+@MainActor
+final class EcosystemViewModel: ObservableObject {
+    @Published var accounts: [CFAccountInfo] = []
+    @Published var selectedAccountID: String?
+    @Published var pagesProjects: [CFPagesProject] = []
+    @Published var r2Buckets: [CFR2Bucket] = []
+    @Published var queues: [CFQueue] = []
+    @Published var pagesError: String?
+    @Published var r2Error: String?
+    @Published var queuesError: String?
+    @Published var isLoading = false
+    @Published var errorMessage: String?
+    @Published var toast: String?
+
+    let api: CloudflareAPI
+
+    init(api: CloudflareAPI) {
+        self.api = api
+    }
+
+    var selectedAccount: CFAccountInfo? {
+        accounts.first { $0.id == selectedAccountID }
+    }
+
+    func load() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            if accounts.isEmpty {
+                accounts = try await api.fetchAccounts()
+                if selectedAccountID == nil || !accounts.contains(where: { $0.id == selectedAccountID }) {
+                    selectedAccountID = accounts.first?.id
+                }
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+            return
+        }
+        await loadEcosystem()
+    }
+
+    func switchAccount(_ id: String) async {
+        selectedAccountID = id
+        pagesProjects = []
+        r2Buckets = []
+        queues = []
+        await loadEcosystem()
+    }
+
+    func loadEcosystem() async {
+        guard let accountID = selectedAccountID else { return }
+        pagesError = nil
+        r2Error = nil
+        queuesError = nil
+        do {
+            pagesProjects = try await api.fetchPagesProjects(accountID: accountID)
+        } catch {
+            pagesProjects = []
+            pagesError = error.localizedDescription
+        }
+        do {
+            r2Buckets = try await api.fetchR2Buckets(accountID: accountID)
+        } catch {
+            r2Buckets = []
+            r2Error = error.localizedDescription
+        }
+        do {
+            queues = try await api.fetchQueues(accountID: accountID)
+        } catch {
+            queues = []
+            queuesError = error.localizedDescription
+        }
+    }
+
+    func showToast(_ message: String) {
+        toast = message
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            if toast == message { toast = nil }
+        }
+    }
+}
+
+// MARK: - Workers Cron 定时触发
+
+@MainActor
+final class WorkerCronViewModel: ObservableObject {
+    @Published var crons: [String] = []
+    @Published var isLoading = false
+    @Published var errorMessage: String?
+    @Published var toast: String?
+
+    let api: CloudflareAPI
+    let accountID: String
+    let scriptName: String
+
+    init(api: CloudflareAPI, accountID: String, scriptName: String) {
+        self.api = api
+        self.accountID = accountID
+        self.scriptName = scriptName
+    }
+
+    func load() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let schedules = try await api.fetchWorkerSchedules(accountID: accountID, scriptName: scriptName)
+            crons = schedules.compactMap { $0.cron }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func add(_ cron: String) async -> Bool {
+        let trimmed = cron.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            errorMessage = "Cron 表达式不能为空"
+            return false
+        }
+        let next = crons + [trimmed]
+        do {
+            try await api.updateWorkerSchedules(accountID: accountID, scriptName: scriptName, crons: next)
+            crons = next
+            showToast("定时触发已保存")
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func remove(_ cron: String) async {
+        let next = crons.filter { $0 != cron }
+        do {
+            try await api.updateWorkerSchedules(accountID: accountID, scriptName: scriptName, crons: next)
+            crons = next
+            showToast("已移除定时触发")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func showToast(_ message: String) {
+        toast = message
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            if toast == message { toast = nil }
+        }
+    }
+}
+
+// MARK: - Token 权限自检
+
+struct DiagnosticCheck: Identifiable {
+    let id = UUID()
+    let title: String
+    let detail: String
+    let passed: Bool
+    let message: String
+}
+
+@MainActor
+final class TokenDiagnosticsViewModel: ObservableObject {
+    @Published var tokenStatus: CFTokenStatus?
+    @Published var tokenMessage: String?
+    @Published var checks: [DiagnosticCheck] = []
+    @Published var isRunning = false
+
+    let api: CloudflareAPI
+
+    init(api: CloudflareAPI) {
+        self.api = api
+    }
+
+    func run() async {
+        isRunning = true
+        checks = []
+        tokenStatus = nil
+        tokenMessage = nil
+        defer { isRunning = false }
+
+        do {
+            tokenStatus = try await api.verifyToken()
+        } catch {
+            tokenMessage = error.localizedDescription
+        }
+
+        var firstZoneID: String?
+        var firstAccountID: String?
+
+        do {
+            let zones = try await api.fetchZones()
+            firstZoneID = zones.first?.id
+            checks.append(DiagnosticCheck(
+                title: "域名列表（Zone:Read）",
+                detail: "读取到 \(zones.count) 个域名",
+                passed: true,
+                message: "成功"
+            ))
+        } catch {
+            checks.append(DiagnosticCheck(
+                title: "域名列表（Zone:Read）",
+                detail: "无法读取域名",
+                passed: false,
+                message: error.localizedDescription
+            ))
+        }
+
+        do {
+            let accounts = try await api.fetchAccounts()
+            firstAccountID = accounts.first?.id
+            checks.append(DiagnosticCheck(
+                title: "账户列表",
+                detail: "读取到 \(accounts.count) 个账户",
+                passed: true,
+                message: "成功"
+            ))
+        } catch {
+            checks.append(DiagnosticCheck(
+                title: "账户列表",
+                detail: "无法读取账户",
+                passed: false,
+                message: error.localizedDescription
+            ))
+        }
+
+        if let zoneID = firstZoneID {
+            await probe("域名设置（Zone Settings:Read）", "读取 zone settings") {
+                _ = try await self.api.fetchZoneSettings(zoneID: zoneID)
+            }
+            await probe("防火墙规则（Firewall Services:Read）", "读取防火墙规则") {
+                _ = try await self.api.fetchFirewallRules(zoneID: zoneID)
+            }
+            await probe("Page Rules（Page Rules:Read）", "读取 Page Rules") {
+                _ = try await self.api.fetchPageRules(zoneID: zoneID)
+            }
+            await probe("DNSSEC（DNSSEC:Read）", "读取 DNSSEC 配置") {
+                _ = try await self.api.fetchDNSSEC(zoneID: zoneID)
+            }
+            await probe("缓存规则（Cache Rules）", "读取 Cache Rules") {
+                _ = try await self.api.fetchCacheRuleset(zoneID: zoneID)
+            }
+            await probe("流量分析（Analytics:Read）", "读取流量统计") {
+                _ = try await self.api.fetchAnalytics(zoneID: zoneID, days: 1)
+            }
+        } else {
+            checks.append(DiagnosticCheck(
+                title: "域名级权限",
+                detail: "未找到可用域名，跳过",
+                passed: false,
+                message: "没有可测试的域名"
+            ))
+        }
+
+        if let accountID = firstAccountID {
+            await probe("Workers（Workers Scripts:Read）", "读取 Workers 脚本") {
+                _ = try await self.api.fetchWorkers(accountID: accountID)
+            }
+            await probe("KV（Workers KV Storage:Read）", "读取 KV 命名空间") {
+                _ = try await self.api.fetchKVNamespaces(accountID: accountID)
+            }
+            await probe("Pages（Cloudflare Pages:Read）", "读取 Pages 项目") {
+                _ = try await self.api.fetchPagesProjects(accountID: accountID)
+            }
+            await probe("R2（Workers R2 Storage:Read）", "读取 R2 存储桶") {
+                _ = try await self.api.fetchR2Buckets(accountID: accountID)
+            }
+            await probe("Queues（Queues:Read）", "读取队列列表") {
+                _ = try await self.api.fetchQueues(accountID: accountID)
+            }
+        } else {
+            checks.append(DiagnosticCheck(
+                title: "账户级权限",
+                detail: "未找到可用账户，跳过",
+                passed: false,
+                message: "没有可测试的账户"
+            ))
+        }
+    }
+
+    private func probe(_ title: String, _ detail: String, _ op: () async throws -> Void) async {
+        do {
+            try await op()
+            checks.append(DiagnosticCheck(
+                title: title,
+                detail: detail + "：成功",
+                passed: true,
+                message: "成功"
+            ))
+        } catch {
+            checks.append(DiagnosticCheck(
+                title: title,
+                detail: detail + "：失败",
+                passed: false,
+                message: error.localizedDescription
+            ))
+        }
+    }
+}
