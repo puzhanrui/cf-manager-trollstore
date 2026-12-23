@@ -128,7 +128,7 @@ struct CFAuditResource: Codable, Hashable {
     let id: String?
 }
 
-struct CFAuditLog: Codable, Identifiable, Hashable {
+struct CFAuditLog: Codable, Identifiable {
     let id: String?
     let when: String?
     let actor: CFAuditActor?
