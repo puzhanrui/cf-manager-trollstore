@@ -66,7 +66,7 @@ struct HistoryView: View {
             Text("本地快照也会一起删除，之后不能再用这些快照恢复 DNS。")
         }
         .onAppear {
-            RemoteLog.shared.log(event: "page_view", detail: "history", count: store.entries.count)
+            RemoteLog.shared.log(event: "page_view", count: store.entries.count, detail: "history")
         }
     }
 
