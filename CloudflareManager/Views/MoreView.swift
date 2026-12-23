@@ -65,11 +65,14 @@ struct MoreView: View {
                     NavigationLink(destination: PagesProjectsView(vm: vm)) {
                         MoreRow(icon: "doc.richtext.fill", color: .blue, title: "Pages 项目", count: vm.pagesProjects.count)
                     }
-                    NavigationLink(destination: R2BucketsView(vm: vm)) {
+                    NavigationLink(destination: R2BucketsView(vm: vm, currentAccountID: currentAccountID)) {
                         MoreRow(icon: "externaldrive.fill", color: CFTheme.orange, title: "R2 存储桶", count: vm.r2Buckets.count)
                     }
                     NavigationLink(destination: QueuesView(vm: vm)) {
                         MoreRow(icon: "tray.and.arrow.down.fill", color: .purple, title: "Queues 队列", count: vm.queues.count)
+                    }
+                    NavigationLink(destination: D1DatabasesView(vm: vm)) {
+                        MoreRow(icon: "cylinder.split.1x2.fill", color: .teal, title: "D1 数据库", count: vm.d1Databases.count)
                     }
                 }
 
@@ -206,6 +209,11 @@ struct PagesProjectsView: View {
                     Text("暂无 Pages 项目").font(.caption).foregroundColor(.secondary)
                 }
                 ForEach(vm.pagesProjects, id: \.uid) { project in
+                    NavigationLink(destination: PagesProjectDetailView(
+                        api: vm.api,
+                        accountID: vm.selectedAccountID ?? "",
+                        projectName: project.name ?? project.uid
+                    )) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(project.displayName)
                             .font(.subheadline.weight(.medium))
@@ -222,6 +230,7 @@ struct PagesProjectsView: View {
                         }
                     }
                     .padding(.vertical, 2)
+                    }
                 }
             }
         }
@@ -240,6 +249,8 @@ struct PagesProjectsView: View {
 
 struct R2BucketsView: View {
     @ObservedObject var vm: EcosystemViewModel
+    var currentAccountID: String = ""
+    @State private var showCreate = false
 
     var body: some View {
         List {
@@ -253,6 +264,12 @@ struct R2BucketsView: View {
                     Text("暂无 R2 存储桶").font(.caption).foregroundColor(.secondary)
                 }
                 ForEach(vm.r2Buckets, id: \.uid) { bucket in
+                    NavigationLink(destination: R2BucketDetailView(
+                        api: vm.api,
+                        accountID: vm.selectedAccountID ?? "",
+                        bucketName: bucket.displayName,
+                        currentAccountID: currentAccountID
+                    )) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(bucket.displayName)
                             .font(.subheadline.weight(.medium))
@@ -271,10 +288,27 @@ struct R2BucketsView: View {
                         .foregroundColor(.secondary)
                     }
                     .padding(.vertical, 2)
+                    }
+                }
+                Button {
+                    showCreate = true
+                } label: {
+                    Label("新建存储桶", systemImage: "plus")
                 }
             }
         }
         .navigationTitle("R2 存储桶")
+        .sheet(isPresented: $showCreate) {
+            R2BucketCreateView { name, location, storageClass in
+                Task {
+                    await vm.createR2Bucket(
+                        name: name,
+                        locationHint: location,
+                        storageClass: storageClass
+                    )
+                }
+            }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .tint(CFTheme.orange)
         .refreshable { await vm.loadEcosystem() }
@@ -285,6 +319,7 @@ struct R2BucketsView: View {
 
 struct QueuesView: View {
     @ObservedObject var vm: EcosystemViewModel
+    @State private var showCreate = false
 
     var body: some View {
         List {
@@ -298,6 +333,12 @@ struct QueuesView: View {
                     Text("暂无队列").font(.caption).foregroundColor(.secondary)
                 }
                 ForEach(vm.queues, id: \.uid) { queue in
+                    NavigationLink(destination: QueueDetailView(
+                        api: vm.api,
+                        accountID: vm.selectedAccountID ?? "",
+                        queueID: queue.queueID ?? queue.uid,
+                        queueName: queue.displayName
+                    )) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(queue.displayName)
                             .font(.subheadline.weight(.medium))
@@ -309,12 +350,224 @@ struct QueuesView: View {
                         }
                     }
                     .padding(.vertical, 2)
+                    }
+                }
+                Button {
+                    showCreate = true
+                } label: {
+                    Label("新建队列", systemImage: "plus")
                 }
             }
         }
         .navigationTitle("Queues 队列")
+        .sheet(isPresented: $showCreate) {
+            SimpleNameCreateView(
+                title: "新建队列",
+                placeholder: "队列名（小写字母、数字、连字符）",
+                note: "创建后可在详情里添加 Worker 消费者。"
+            ) { name in
+                Task { await vm.createQueue(name: name) }
+            }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .tint(CFTheme.orange)
         .refreshable { await vm.loadEcosystem() }
+    }
+}
+
+
+// MARK: - D1 数据库
+
+struct D1DatabasesView: View {
+    @ObservedObject var vm: EcosystemViewModel
+    @State private var showCreate = false
+
+    var body: some View {
+        List {
+            if let err = vm.d1Error {
+                Section {
+                    Text(err).font(.caption).foregroundColor(.red)
+                }
+            }
+            Section(header: Text("数据库（\(vm.d1Databases.count)）")) {
+                if vm.d1Databases.isEmpty && vm.d1Error == nil {
+                    Text("暂无 D1 数据库").font(.caption).foregroundColor(.secondary)
+                }
+                ForEach(vm.d1Databases) { database in
+                    NavigationLink(destination: D1DatabaseDetailView(
+                        api: vm.api,
+                        accountID: vm.selectedAccountID ?? "",
+                        databaseID: database.id,
+                        databaseName: database.displayName
+                    )) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(database.displayName)
+                                .font(.subheadline.weight(.medium))
+                            HStack(spacing: 8) {
+                                if let size = database.fileSize {
+                                    Text(R2BucketDetailView.byteText(size))
+                                }
+                                if let created = database.createdAt {
+                                    Text(String(created.prefix(10)))
+                                }
+                                if let version = database.version {
+                                    Text(version)
+                                }
+                            }
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+                Button {
+                    showCreate = true
+                } label: {
+                    Label("新建数据库", systemImage: "plus")
+                }
+            }
+        }
+        .navigationTitle("D1 数据库")
+        .navigationBarTitleDisplayMode(.inline)
+        .tint(CFTheme.orange)
+        .refreshable { await vm.loadEcosystem() }
+        .sheet(isPresented: $showCreate) {
+            D1CreateView { name, location in
+                Task {
+                    await vm.createD1Database(name: name, locationHint: location)
+                }
+            }
+        }
+    }
+}
+
+private struct SimpleNameCreateView: View {
+    let title: String
+    let placeholder: String
+    let note: String
+    let onSave: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section {
+                    TextField(placeholder, text: $name)
+                        .textInputAutocapitalization(.never)
+                        .disableAutocorrection(true)
+                }
+                Section {
+                    Text(note).font(.caption).foregroundColor(.secondary)
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("创建") {
+                        onSave(name.trimmingCharacters(in: .whitespaces))
+                        dismiss()
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+    }
+}
+
+private struct R2BucketCreateView: View {
+    let onSave: (String, String, String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var location = ""
+    @State private var storageClass = ""
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section(header: Text("存储桶")) {
+                    TextField("桶名（小写字母、数字、连字符）", text: $name)
+                        .textInputAutocapitalization(.never)
+                        .disableAutocorrection(true)
+                    Picker("区域提示", selection: $location) {
+                        Text("自动").tag("")
+                        Text("西欧 WEUR").tag("weur")
+                        Text("东欧 EEUR").tag("eeur")
+                        Text("亚太 APAC").tag("apac")
+                        Text("北美西部 WNAM").tag("wnam")
+                        Text("北美东部 ENAM").tag("enam")
+                        Text("大洋洲 OC").tag("oc")
+                    }
+                    Picker("存储类别", selection: $storageClass) {
+                        Text("标准").tag("")
+                        Text("低频访问").tag("InfrequentAccess")
+                    }
+                }
+            }
+            .navigationTitle("新建存储桶")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("创建") {
+                        onSave(
+                            name.trimmingCharacters(in: .whitespaces),
+                            location,
+                            storageClass
+                        )
+                        dismiss()
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+    }
+}
+
+private struct D1CreateView: View {
+    let onSave: (String, String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var location = ""
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section(header: Text("数据库")) {
+                    TextField("数据库名", text: $name)
+                        .textInputAutocapitalization(.never)
+                        .disableAutocorrection(true)
+                    Picker("位置提示", selection: $location) {
+                        Text("自动").tag("")
+                        Text("亚太 APAC").tag("apac")
+                        Text("西欧 WEUR").tag("weur")
+                        Text("东欧 EEUR").tag("eeur")
+                        Text("北美西部 WNAM").tag("wnam")
+                        Text("北美东部 ENAM").tag("enam")
+                        Text("大洋洲 OC").tag("oc")
+                    }
+                }
+            }
+            .navigationTitle("新建 D1 数据库")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("创建") {
+                        onSave(name.trimmingCharacters(in: .whitespaces), location)
+                        dismiss()
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
     }
 }

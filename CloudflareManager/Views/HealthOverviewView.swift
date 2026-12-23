@@ -45,6 +45,11 @@ final class HealthOverviewViewModel: ObservableObject {
     @Published var r2Error: String?
     @Published var r2Usage: CFR2Usage?
     @Published var r2UsageError: String?
+    @Published var d1Count: Int?
+    @Published var d1Error: String?
+    @Published var queueCount: Int?
+    @Published var queueBacklog: Int?
+    @Published var queueError: String?
     @Published var isLoading = false
     @Published var lastChecked: Date?
     @Published var errorMessage: String?
@@ -130,6 +135,35 @@ final class HealthOverviewViewModel: ObservableObject {
             } catch {
                 r2Usage = nil
                 r2UsageError = error.localizedDescription
+            }
+            do {
+                d1Count = try await api.fetchD1Databases(accountID: accountID).count
+                d1Error = nil
+            } catch {
+                d1Count = nil
+                d1Error = error.localizedDescription
+            }
+            do {
+                let queues = try await api.fetchQueues(accountID: accountID)
+                queueCount = queues.count
+                var backlog = 0
+                var metricsOK = false
+                for queue in queues.prefix(20) {
+                    if let queueID = queue.queueID,
+                       let metrics = try? await api.fetchQueueMetrics(
+                           accountID: accountID,
+                           queueID: queueID
+                       ) {
+                        backlog += Int(metrics.backlogCount ?? 0)
+                        metricsOK = true
+                    }
+                }
+                queueBacklog = metricsOK ? backlog : nil
+                queueError = nil
+            } catch {
+                queueCount = nil
+                queueBacklog = nil
+                queueError = error.localizedDescription
             }
         }
 
@@ -368,6 +402,16 @@ struct HealthOverviewView: View {
                     Text("R2 用量不可用：\(error)")
                         .font(.caption).foregroundColor(.orange)
                 }
+                healthMetricRow(
+                    title: "D1 数据库",
+                    value: vm.d1Count.map { "\($0) 个" } ?? "读取失败",
+                    detail: vm.d1Error ?? "免费版参考：5 GB 存储、每天读 500 万行，以账户套餐为准"
+                )
+                healthMetricRow(
+                    title: "Queues 队列",
+                    value: vm.queueCount.map { "\($0) 个" } ?? "读取失败",
+                    detail: vm.queueError ?? vm.queueBacklog.map { "积压共 \($0) 条消息（前 20 个队列）" } ?? "积压指标不可用或暂无队列"
+                )
                 Text("免费额度只是提示，不代替 Cloudflare 账单页；Workers 免费版参考每天 10 万次请求，R2 参考 10 GB 存储。")
                     .font(.caption2).foregroundColor(.secondary)
             }

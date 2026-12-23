@@ -102,12 +102,12 @@ jobs:
           ## CF Manager v$VERSION ($BUILD)
 
           本版更新：
-          - 新增健康总览：域名状态、DNS 指向、HTTPS 探活、证书到期、Workers 近 24 小时请求/错误、KV/R2 数量与可得用量，异常置顶。
-          - 新增 Worker 资源清理向导：路由、自定义域名、Cron、Secrets、Bindings 与独立资源逐项勾选、预览、按安全顺序清理；独立资源默认不删。
-          - Workers Bindings 可查看、新增、编辑、删除，保留未知字段、兼容性设置与 Secrets；复杂类型只读保护。
-          - 新增 Workers 自定义域名、版本与部署记录、回滚、Tail 实时日志、调用指标。
-          - 新增新建 Worker 模板（Hello World、JSON API、Cron）和在线测试请求。
-          - Token 权限自检扩展到自定义域名、版本、部署、Tail、Bindings 与指标接口。
+          - Pages 真正管理：项目详情、部署列表、重试部署、生产回滚、自定义域名增删与验证状态、Production/Preview 环境变量与 Secrets（只写不回显）、生产分支与构建配置编辑。
+          - R2 桶管理：新建/删除桶、r2.dev 公开开关、自定义域名、CORS 与生命周期规则 JSON 编辑、事件通知只读、账户用量。
+          - R2 对象管理：填写 R2 S3 凭证（存钥匙串）后可浏览文件夹、上传、下载分享、删除、元数据、复制公开链接，传输有进度与取消。
+          - Queues 真正管理：新建/删除、积压指标、清空消息、暂停/恢复投递、延迟与保留期、Worker 消费者增删。
+          - 新增 D1：数据库新建/删除、大小与表结构、SQL 控制台（参数、多语句、危险 SQL 二次确认、结果表格、查询历史）、导入 SQL 文件。
+          - 全局搜索扩展到 Pages/R2/Queues/D1；健康总览补 D1 数量与 Queues 积压；Token 自检补本批权限说明。
 
           安装：下载 $IPA_NAME，用 TrollStore 覆盖安装，保留原账号与设置。最低 iOS 15.0。
           EOF

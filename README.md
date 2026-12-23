@@ -18,7 +18,7 @@ iOS 15.0+ 原生 SwiftUI App，未签名 IPA，专为巨魔（TrollStore）安�
 - **Workers 管理**（底部 Workers 标签）：脚本列表、**源码在线编辑与部署**、路由绑定/停用/删除、脚本删除、Cron 定时触发管理
 - **Workers 增强**：环境变量 / Secrets 管理（增改删）
 - **KV 存储**（底部 KV 标签）：命名空间管理、键值读写删
-- **更多**（底部更多标签）：Pages 项目列表、R2 存储桶列表、Queues 队列列表
+- **更多**（底部更多标签）：Pages / R2 / Queues / D1 管理（见下方 v1.3.0）
 - **深色模式**：跟随系统 / 浅色 / 深色（更多 → 设置、安全与远程日志）
 - **Token 权限自检**：逐一探测凭证对各接口的权限，定位「功能不可用」原因
 - **v1.1.0 安全底座**：钥匙串存储、Face ID/设备密码应用锁（默认关）、完整分页、KV 键游标加载
@@ -29,6 +29,10 @@ iOS 15.0+ 原生 SwiftUI App，未签名 IPA，专为巨魔（TrollStore）安�
 - **v1.2.0 健康总览**（更多 → 健康总览）：域名状态、DNS 指向、HTTPS 探活、证书到期、Workers 近 24 小时请求/错误、KV/R2 数量与可得用量、免费额度提示；异常域名置顶，单项失败不拖垮整页
 - **资源清理向导**（Worker 详情）：列出路由、自定义域名、Cron、Secrets、Bindings 与 KV/R2/D1/Queue 独立资源，逐项勾选、预览、按安全顺序清理；独立资源默认不删，Zone 和普通 DNS 永不删除
 - **Workers 运维补全**：Bindings 查看/新增/编辑/删除（保留未知字段与 Secrets）、自定义域名增删、版本与部署记录、回滚、Tail 实时日志、调用指标、新建 Worker 模板、在线测试请求
+- **v1.3.0 Pages 管理**（更多 → Pages 项目 → 项目详情）：部署列表、重试部署、生产回滚、自定义域名增删与验证状态、Production/Preview 环境变量与 Secrets（只写不回显）、生产分支与构建配置编辑
+- **v1.3.0 R2 管理**（更多 → R2 存储桶）：新建/删除桶（非空接口拒绝）、r2.dev 公开开关、自定义域名、CORS/生命周期规则 JSON 编辑、事件通知只读；对象浏览/上传/下载/删除走 S3 兼容接口，需在桶详情里填 R2 S3 凭证（存钥匙串）
+- **v1.3.0 Queues 管理**（更多 → Queues 队列）：新建/删除、积压指标、清空消息、暂停/恢复投递、延迟与保留期、Worker 消费者增删
+- **v1.3.0 D1 数据库**（更多 → D1 数据库）：新建/删除（输入名称确认）、大小与实时表结构、SQL 控制台（参数、多语句、危险 SQL 二次确认、结果表格横滑、查询历史本机保存）、导入 SQL 文件
 
 > 兼容：iOS 15.0+，已在 **iOS 15.3.1 + TrollStore** 环境验证。新增功能仅使用 iOS 15 及以下的 API。
 
@@ -140,9 +144,10 @@ iOS 15.3 在巨魔支持范围内。安装后桌面出现 **CF Manager**。
 | Origin CA 证书 | `Origin CA - Read`（吊销需 Edit，无权限不影响其他功能） |
 | 缓存规则 Cache Rules | `Zone - Cache Rules - Edit`（或 `Zone - Zone - Edit`） |
 | 缓存级别 / TTL / 压缩等 | `Zone - Settings - Edit` |
-| Pages 项目 | `Cloudflare Pages - Read` |
-| R2 存储桶 | `Workers R2 Storage - Read` |
-| Queues 队列 | `Queues - Read` |
+| Pages 项目 | `Cloudflare Pages - Read`（部署/域名/变量修改需 Edit） |
+| R2 存储桶 | `Workers R2 Storage - Read`（建/删桶、域名、CORS、生命周期需 Edit；对象操作另需 R2 S3 令牌 Object Read & Write） |
+| Queues 队列 | `Queues - Read`（新建/清空/消费者/暂停需 Edit） |
+| D1 数据库 | `D1 - Read`（新建/删除/导入/SQL 写入需 Edit） |
 | Cron 定时触发 | `Workers Scripts - Edit` |
 | Workers 自定义域名 / 版本 / 部署 / Bindings | `Workers Scripts - Read`（修改与回滚需 Edit） |
 | Workers Tail 实时日志 | `Workers Tail - Read`（或 Workers Scripts Edit） |
@@ -169,7 +174,9 @@ iOS 15.3 在巨魔支持范围内。安装后桌面出现 **CF Manager**。
 | 流量统计显示「暂无数据」 | Token 缺少 Analytics 读取权限，或该域名流量过低 |
 | 安全与应急 / SSL / 缓存页面部分为空 | 多为对应权限未授予；可到「更多 → 外观与 Token 自检」查看具体哪项失败 |
 | Cache Rules 保存报错 | Token 缺少 Cache Rules 编辑权限；或表达式语法不被接受（可先用简单表达式测试） |
-| Pages / R2 / Queues 读取失败 | Token 未授予对应 Read 权限，或该账户未开通该产品 |
+| Pages / R2 / Queues / D1 读取失败 | Token 未授予对应 Read 权限，或该账户未开通该产品 |
+| R2 对象页提示需要 S3 凭证 | 管理 API 不能直接操作对象；到 Cloudflare 控制台 R2 → 管理 R2 API 令牌创建 Object Read & Write 令牌，把 Access Key ID 与 Secret 填进桶详情 → 对象页（存钥匙串，不要发聊天） |
+| 删除 R2 桶失败 | 桶必须为空；先在对象页删完对象，或检查 Workers R2 Storage Edit 权限 |
 | CAA 自动添加失败 | 少数账户禁止通过 API 写入 CAA，可在 DNS 页面手动新增 CAA 记录 |
 
 ## 本地构建（有 Mac 时）

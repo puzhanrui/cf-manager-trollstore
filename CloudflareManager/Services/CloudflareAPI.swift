@@ -140,7 +140,9 @@ final class CloudflareAPI {
             "ssl", "certificate_packs", "certificates", "dnssec", "zone_lockdown",
             "rulesets", "phases", "entrypoint", "schedules", "universal",
             "purge_cache", "user", "tokens", "verify", "domains", "versions",
-            "deployments", "tails", "graphql", "d1", "database"
+            "deployments", "tails", "graphql", "d1", "database", "retry", "rollback",
+            "cors", "lifecycle", "event_notifications", "managed", "custom",
+            "consumers", "purge", "metrics", "query", "import"
         ]
         let parts = url.path.split(separator: "/").map { part -> String in
             let value = String(part)

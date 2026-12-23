@@ -361,9 +361,11 @@ final class EcosystemViewModel: ObservableObject {
     @Published var pagesProjects: [CFPagesProject] = []
     @Published var r2Buckets: [CFR2Bucket] = []
     @Published var queues: [CFQueue] = []
+    @Published var d1Databases: [CFD1Database] = []
     @Published var pagesError: String?
     @Published var r2Error: String?
     @Published var queuesError: String?
+    @Published var d1Error: String?
     @Published var isLoading = false
     @Published var errorMessage: String?
     @Published var toast: String?
@@ -400,6 +402,7 @@ final class EcosystemViewModel: ObservableObject {
         pagesProjects = []
         r2Buckets = []
         queues = []
+        d1Databases = []
         await loadEcosystem()
     }
 
@@ -408,6 +411,7 @@ final class EcosystemViewModel: ObservableObject {
         pagesError = nil
         r2Error = nil
         queuesError = nil
+        d1Error = nil
         do {
             pagesProjects = try await api.fetchPagesProjects(accountID: accountID)
         } catch {
@@ -425,6 +429,69 @@ final class EcosystemViewModel: ObservableObject {
         } catch {
             queues = []
             queuesError = error.localizedDescription
+        }
+        do {
+            d1Databases = try await api.fetchD1Databases(accountID: accountID)
+        } catch {
+            d1Databases = []
+            d1Error = error.localizedDescription
+        }
+    }
+
+    func createR2Bucket(name: String, locationHint: String, storageClass: String) async {
+        guard let accountID = selectedAccountID else { return }
+        var draft = CFR2BucketCreate(name: name)
+        draft.locationHint = locationHint.isEmpty ? nil : locationHint
+        draft.storageClass = storageClass.isEmpty ? nil : storageClass
+        await performCreate(kind: "r2_bucket_create", title: "新建 R2 存储桶", detail: "桶 \(name)") {
+            _ = try await self.api.createR2Bucket(accountID: accountID, draft: draft)
+        }
+    }
+
+    func createQueue(name: String) async {
+        guard let accountID = selectedAccountID else { return }
+        await performCreate(kind: "queue_create", title: "新建队列", detail: "队列 \(name)") {
+            _ = try await self.api.createQueue(
+                accountID: accountID,
+                draft: CFQueueCreate(queueName: name)
+            )
+        }
+    }
+
+    func createD1Database(name: String, locationHint: String) async {
+        guard let accountID = selectedAccountID else { return }
+        var draft = CFD1Create(name: name)
+        draft.primaryLocationHint = locationHint.isEmpty ? nil : locationHint
+        await performCreate(kind: "d1_database_create", title: "新建 D1 数据库", detail: "数据库 \(name)") {
+            _ = try await self.api.createD1Database(accountID: accountID, draft: draft)
+        }
+    }
+
+    private func performCreate(
+        kind: String,
+        title: String,
+        detail: String,
+        operation: () async throws -> Void
+    ) async {
+        let started = Date()
+        do {
+            try await operation()
+            api.recordHistory(kind: kind, title: title, detail: detail, reversible: false)
+            RemoteLog.shared.log(
+                event: "data_platform_create_succeeded",
+                durationMs: Int(Date().timeIntervalSince(started) * 1000),
+                detail: kind
+            )
+            showToast("已创建")
+            await loadEcosystem()
+        } catch {
+            errorMessage = error.localizedDescription
+            RemoteLog.shared.log(
+                event: "data_platform_create_failed",
+                level: "error",
+                durationMs: Int(Date().timeIntervalSince(started) * 1000),
+                detail: kind
+            )
         }
     }
 
@@ -653,6 +720,16 @@ final class TokenDiagnosticsViewModel: ObservableObject {
             await probe("Queues（Queues:Read）", "读取队列列表") {
                 _ = try await self.api.fetchQueues(accountID: accountID)
             }
+            await probe("D1（D1:Read）", "读取 D1 数据库列表") {
+                _ = try await self.api.fetchD1Databases(accountID: accountID)
+            }
+            // 写权限无法只读探测，明确写清本批所需权限名。
+            checks.append(DiagnosticCheck(
+                title: "本批写操作权限（无法只读探测）",
+                detail: "Pages 部署/域名/变量需 Cloudflare Pages:Edit；R2 桶与域名/CORS/生命周期需 Workers R2 Storage:Edit，对象操作另需 R2 S3 令牌 Object Read & Write；Queues 新建/清空/消费者需 Queues:Edit；D1 新建/删除/导入/SQL 写入需 D1:Edit",
+                passed: true,
+                message: "如写操作报 10000，请按此补权限"
+            ))
         } else {
             checks.append(DiagnosticCheck(
                 title: "账户级权限",

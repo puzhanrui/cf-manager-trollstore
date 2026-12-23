@@ -92,6 +92,58 @@ final class GlobalSearchViewModel: ObservableObject {
                         errors.append("\(account.displayName) Workers：\(error.localizedDescription)")
                     }
                     do {
+                        let projects = try await api.fetchPagesProjects(accountID: cloudflareAccount.id)
+                        for project in projects where matches([project.name, project.subdomain]) {
+                            results.append(GlobalSearchResult(
+                                kind: "Pages",
+                                title: project.displayName,
+                                subtitle: project.subdomain ?? cloudflareAccount.name,
+                                accountName: account.displayName
+                            ))
+                        }
+                    } catch {
+                        errors.append("\(account.displayName) Pages：\(error.localizedDescription)")
+                    }
+                    do {
+                        let buckets = try await api.fetchR2Buckets(accountID: cloudflareAccount.id)
+                        for bucket in buckets where matches([bucket.name, bucket.location]) {
+                            results.append(GlobalSearchResult(
+                                kind: "R2",
+                                title: bucket.displayName,
+                                subtitle: cloudflareAccount.name,
+                                accountName: account.displayName
+                            ))
+                        }
+                    } catch {
+                        errors.append("\(account.displayName) R2：\(error.localizedDescription)")
+                    }
+                    do {
+                        let queues = try await api.fetchQueues(accountID: cloudflareAccount.id)
+                        for queue in queues where matches([queue.queueName, queue.queueID]) {
+                            results.append(GlobalSearchResult(
+                                kind: "Queue",
+                                title: queue.displayName,
+                                subtitle: cloudflareAccount.name,
+                                accountName: account.displayName
+                            ))
+                        }
+                    } catch {
+                        errors.append("\(account.displayName) Queues：\(error.localizedDescription)")
+                    }
+                    do {
+                        let databases = try await api.fetchD1Databases(accountID: cloudflareAccount.id)
+                        for database in databases where matches([database.name, database.uuid]) {
+                            results.append(GlobalSearchResult(
+                                kind: "D1",
+                                title: database.displayName,
+                                subtitle: cloudflareAccount.name,
+                                accountName: account.displayName
+                            ))
+                        }
+                    } catch {
+                        errors.append("\(account.displayName) D1：\(error.localizedDescription)")
+                    }
+                    do {
                         let namespaces = try await api.fetchKVNamespaces(accountID: cloudflareAccount.id)
                         for namespace in namespaces where matches([namespace.title, namespace.id]) {
                             results.append(GlobalSearchResult(
@@ -128,7 +180,7 @@ struct GlobalSearchView: View {
         List {
             Section {
                 HStack(spacing: 10) {
-                    TextField("搜索域名、DNS、Worker、KV", text: $query)
+                    TextField("搜索域名、DNS、Worker、KV、Pages、R2、Queues、D1", text: $query)
                         .textInputAutocapitalization(.never)
                         .disableAutocorrection(true)
                         .submitLabel(.search)
