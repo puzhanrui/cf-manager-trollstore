@@ -48,7 +48,7 @@ struct CFWorkerSettings: Codable {
     let compatibilityDate: String
     let compatibilityFlags: [String]?
     let usageModel: String?
-    let bindings: [CFWorkerBinding]?
+    var bindings: [CFWorkerBinding]?
     let logpush: Bool?
     let observability: CFWorkerObservability?
 
@@ -60,10 +60,106 @@ struct CFWorkerSettings: Codable {
     }
 }
 
-struct CFWorkerBinding: Codable {
-    let name: String
-    let type: String
-    let text: String?
+/// Workers 绑定。保留接口返回的全部字段，保存源码或改绑定时不丢未知配置。
+struct CFWorkerBinding: Codable, Identifiable, Equatable {
+    var fields: [String: CFJSONValue]
+
+    init(fields: [String: CFJSONValue]) {
+        self.fields = fields
+    }
+
+    init(name: String, type: String, extra: [String: CFJSONValue] = [:]) {
+        var values = extra
+        values["name"] = .string(name)
+        values["type"] = .string(type)
+        self.fields = values
+    }
+
+    init(from decoder: Decoder) throws {
+        fields = try [String: CFJSONValue](from: decoder)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        try fields.encode(to: encoder)
+    }
+
+    var id: String { "\(type)|\(name)" }
+    var name: String { fields["name"]?.stringValue ?? "" }
+    var type: String { fields["type"]?.stringValue ?? "" }
+    var text: String? { fields["text"]?.stringValue }
+
+    func value(for key: String) -> String? {
+        fields[key]?.stringValue
+    }
+
+    mutating func setValue(_ value: String?, for key: String) {
+        if let value = value, !value.isEmpty {
+            fields[key] = .string(value)
+        } else {
+            fields.removeValue(forKey: key)
+        }
+    }
+
+    var typeLabel: String {
+        switch type {
+        case "plain_text": return "普通变量"
+        case "secret_text": return "Secret"
+        case "kv_namespace": return "KV 命名空间"
+        case "r2_bucket": return "R2 存储桶"
+        case "d1": return "D1 数据库"
+        case "service": return "Service 绑定"
+        case "queue": return "Queue 队列"
+        case "durable_object_namespace": return "Durable Object"
+        case "analytics_engine": return "Analytics Engine"
+        case "ai": return "Workers AI"
+        case "vectorize": return "Vectorize"
+        case "hyperdrive": return "Hyperdrive"
+        case "browser": return "Browser Rendering"
+        case "assets": return "静态资源"
+        case "workflow": return "Workflow"
+        default: return type.isEmpty ? "未知类型" : type
+        }
+    }
+
+    var targetSummary: String {
+        switch type {
+        case "plain_text":
+            return text ?? "（空）"
+        case "secret_text":
+            return "值已隐藏，只可覆盖写入"
+        case "kv_namespace":
+            return value(for: "namespace_id") ?? "未返回命名空间 ID"
+        case "r2_bucket":
+            return value(for: "bucket_name") ?? "未返回存储桶"
+        case "d1":
+            return value(for: "database_id") ?? value(for: "id") ?? "未返回数据库 ID"
+        case "service":
+            let environment = value(for: "environment")
+            let service = value(for: "service") ?? "未返回目标 Worker"
+            return environment.map { "\(service)（\($0)）" } ?? service
+        case "queue":
+            return value(for: "queue_name") ?? "未返回队列"
+        case "durable_object_namespace":
+            let className = value(for: "class_name") ?? "未返回类名"
+            if let scriptName = value(for: "script_name") {
+                return "\(className) · \(scriptName)"
+            }
+            return className
+        case "analytics_engine":
+            return value(for: "dataset") ?? "未返回数据集"
+        default:
+            let keys = fields.keys.filter { $0 != "name" && $0 != "type" }.sorted()
+            if keys.isEmpty { return "无附加配置" }
+            return keys.map { "\($0)：\(fields[$0]?.displayValue ?? "")" }.joined(separator: "，")
+        }
+    }
+
+    var isEditable: Bool {
+        [
+            "plain_text", "secret_text", "kv_namespace", "r2_bucket", "d1",
+            "service", "queue", "durable_object_namespace", "analytics_engine"
+        ].contains(type)
+    }
 }
 
 struct CFWorkerObservability: Codable {

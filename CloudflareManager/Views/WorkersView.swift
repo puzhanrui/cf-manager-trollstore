@@ -7,7 +7,9 @@ struct WorkersView: View {
     @State private var search = ""
     @State private var detailWorker: CFWorkerScript?
     @State private var showRouteAdd = false
+    @State private var showCreate = false
     @State private var showAccountPicker = false
+    @State private var createdWorkerID: String?
 
     init(api: CloudflareAPI, showAccountManager: Binding<Bool>) {
         _vm = StateObject(wrappedValue: WorkersViewModel(api: api))
@@ -135,6 +137,21 @@ struct WorkersView: View {
                 if vm.isLoading && vm.workers.isEmpty {
                     ProgressView()
                 }
+
+                if let created = vm.workers.first(where: { $0.id == createdWorkerID }) {
+                    NavigationLink(
+                        destination: WorkerDetailView(
+                            worker: created,
+                            vm: vm,
+                            routeScopes: vm.routes.filter { $0.route.script == created.id }
+                        ),
+                        tag: created.id,
+                        selection: $createdWorkerID
+                    ) {
+                        EmptyView()
+                    }
+                    .hidden()
+                }
             }
             .navigationTitle("Workers")
             .tint(CFTheme.orange)
@@ -155,14 +172,24 @@ struct WorkersView: View {
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     HStack(spacing: 16) {
-                        Button { showRouteAdd = true } label: {
-                            Image(systemName: "plus.circle")
+                        Button { showCreate = true } label: {
+                            Image(systemName: "plus")
                         }
+                        .accessibilityLabel("新建 Worker")
+                        Button { showRouteAdd = true } label: {
+                            Image(systemName: "arrow.turn.down.right")
+                        }
+                        .accessibilityLabel("新增路由")
                     }
                 }
             }
             .sheet(isPresented: $showRouteAdd) {
                 RouteAddView(vm: vm)
+            }
+            .sheet(isPresented: $showCreate) {
+                WorkerCreateView(vm: vm) { created in
+                    createdWorkerID = created.id
+                }
             }
             .sheet(isPresented: $showAccountPicker) {
                 AccountPickerView(vm: vm)

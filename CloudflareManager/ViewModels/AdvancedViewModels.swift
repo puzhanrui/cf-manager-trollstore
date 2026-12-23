@@ -609,8 +609,37 @@ final class TokenDiagnosticsViewModel: ObservableObject {
         }
 
         if let accountID = firstAccountID {
+            var firstWorkerName: String?
             await probe("Workers（Workers Scripts:Read）", "读取 Workers 脚本") {
-                _ = try await self.api.fetchWorkers(accountID: accountID)
+                let workers = try await self.api.fetchWorkers(accountID: accountID)
+                firstWorkerName = workers.first?.id
+            }
+            await probe("Workers 自定义域名（Workers Scripts:Read）", "读取自定义域名") {
+                _ = try await self.api.fetchWorkerDomains(accountID: accountID)
+            }
+            await probe("Workers 指标（Account Analytics:Read）", "GraphQL 近 24 小时调用指标") {
+                _ = try await self.api.fetchWorkerMetrics(accountID: accountID, hours: 24)
+            }
+            if let workerName = firstWorkerName {
+                await probe("Workers 版本（Workers Scripts:Read）", "读取首个 Worker 的版本") {
+                    _ = try await self.api.fetchWorkerVersions(accountID: accountID, scriptName: workerName)
+                }
+                await probe("Workers 部署（Workers Scripts:Read）", "读取首个 Worker 的部署记录") {
+                    _ = try await self.api.fetchWorkerDeployments(accountID: accountID, scriptName: workerName)
+                }
+                await probe("Workers Tail（Workers Tail:Read）", "读取首个 Worker 的 Tail 会话列表（不创建）") {
+                    _ = try await self.api.fetchWorkerTails(accountID: accountID, scriptName: workerName)
+                }
+                await probe("Workers Bindings（Workers Scripts:Read）", "读取首个 Worker 的绑定设置") {
+                    _ = try await self.api.fetchWorkerSettings(accountID: accountID, scriptName: workerName)
+                }
+            } else {
+                checks.append(DiagnosticCheck(
+                    title: "Workers 版本/部署/Tail/Bindings",
+                    detail: "账户下没有 Worker，跳过",
+                    passed: false,
+                    message: "没有可测试的 Worker"
+                ))
             }
             await probe("KV（Workers KV Storage:Read）", "读取 KV 命名空间") {
                 _ = try await self.api.fetchKVNamespaces(accountID: accountID)

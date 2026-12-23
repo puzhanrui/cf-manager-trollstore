@@ -102,13 +102,12 @@ jobs:
           ## CF Manager v$VERSION ($BUILD)
 
           本版更新：
-          - 账号 Token / Global API Key 改存 iOS 钥匙串，旧版凭证自动迁移；钥匙串失败时保留旧凭证并提示。
-          - 新增 Face ID / 设备密码应用锁、切后台遮挡，默认关闭，需在设置中开启。
-          - Zone、DNS、账号、防火墙、IP 规则、证书、KV 命名空间等完整分页；KV 键可继续加载。
-          - 新增操作历史与 DNS 快照，可对比并安全恢复或完整恢复。
-          - 新增跨账号全局搜索（域名、DNS、Worker、KV 命名空间）。
-          - 新增远程日志：自动上报启动、页面、操作结果、Cloudflare 错误码和耗时到独立域名 cflogs.susu888.us.ci；设置中可改 endpoint、复制设备号、发送测试。只报事件和错误码，不报凭证与资源内容。
-          - 设置页显示版本并可检查 GitHub 新版。
+          - 新增健康总览：域名状态、DNS 指向、HTTPS 探活、证书到期、Workers 近 24 小时请求/错误、KV/R2 数量与可得用量，异常置顶。
+          - 新增 Worker 资源清理向导：路由、自定义域名、Cron、Secrets、Bindings 与独立资源逐项勾选、预览、按安全顺序清理；独立资源默认不删。
+          - Workers Bindings 可查看、新增、编辑、删除，保留未知字段、兼容性设置与 Secrets；复杂类型只读保护。
+          - 新增 Workers 自定义域名、版本与部署记录、回滚、Tail 实时日志、调用指标。
+          - 新增新建 Worker 模板（Hello World、JSON API、Cron）和在线测试请求。
+          - Token 权限自检扩展到自定义域名、版本、部署、Tail、Bindings 与指标接口。
 
           安装：下载 $IPA_NAME，用 TrollStore 覆盖安装，保留原账号与设置。最低 iOS 15.0。
           EOF

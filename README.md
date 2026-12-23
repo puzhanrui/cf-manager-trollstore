@@ -26,6 +26,9 @@ iOS 15.0+ 原生 SwiftUI App，未签名 IPA，专为巨魔（TrollStore）安�
 - **全局搜索**（更多 → 全局搜索）：跨全部已保存账号搜索域名、DNS、Worker、KV 命名空间
 - **远程日志**（更多 → 设置）：自动上报启动、页面、操作结果、Cloudflare 错误码和耗时到独立域名 `cflogs.susu888.us.ci`；endpoint 可改、设备号可复制、断网排队补发。只报事件和错误码，不报 Token、DNS 记录值、Worker 源码、KV 值或 Secrets
 - **版本检查**：设置页显示当前版本并检查 GitHub Release 新版
+- **v1.2.0 健康总览**（更多 → 健康总览）：域名状态、DNS 指向、HTTPS 探活、证书到期、Workers 近 24 小时请求/错误、KV/R2 数量与可得用量、免费额度提示；异常域名置顶，单项失败不拖垮整页
+- **资源清理向导**（Worker 详情）：列出路由、自定义域名、Cron、Secrets、Bindings 与 KV/R2/D1/Queue 独立资源，逐项勾选、预览、按安全顺序清理；独立资源默认不删，Zone 和普通 DNS 永不删除
+- **Workers 运维补全**：Bindings 查看/新增/编辑/删除（保留未知字段与 Secrets）、自定义域名增删、版本与部署记录、回滚、Tail 实时日志、调用指标、新建 Worker 模板、在线测试请求
 
 > 兼容：iOS 15.0+，已在 **iOS 15.3.1 + TrollStore** 环境验证。新增功能仅使用 iOS 15 及以下的 API。
 
@@ -141,6 +144,9 @@ iOS 15.3 在巨魔支持范围内。安装后桌面出现 **CF Manager**。
 | R2 存储桶 | `Workers R2 Storage - Read` |
 | Queues 队列 | `Queues - Read` |
 | Cron 定时触发 | `Workers Scripts - Edit` |
+| Workers 自定义域名 / 版本 / 部署 / Bindings | `Workers Scripts - Read`（修改与回滚需 Edit） |
+| Workers Tail 实时日志 | `Workers Tail - Read`（或 Workers Scripts Edit） |
+| Workers 调用指标 / R2 用量 | `Account Analytics - Read` |
 | Token 权限自检 | 无需额外权限（仅只读探测） |
 
 > 使用 Global API Key 时拥有全部权限，无需单独配置，但权限极高，公共设备上慎用。

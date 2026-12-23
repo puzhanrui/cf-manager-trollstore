@@ -47,6 +47,20 @@ struct MoreView: View {
                     }
                 }
 
+                Section(header: Text("健康")) {
+                    NavigationLink(destination: HealthOverviewView(api: vm.api)) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "heart.text.square.fill").foregroundColor(.green)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("健康总览")
+                                Text("域名、HTTPS 探活、证书、Workers 与存储用量")
+                                    .font(.caption).foregroundColor(.secondary)
+                            }
+                            Spacer()
+                        }
+                    }
+                }
+
                 Section(header: Text("Workers 生态")) {
                     NavigationLink(destination: PagesProjectsView(vm: vm)) {
                         MoreRow(icon: "doc.richtext.fill", color: .blue, title: "Pages 项目", count: vm.pagesProjects.count)

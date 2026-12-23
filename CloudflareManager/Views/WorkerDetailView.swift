@@ -72,6 +72,46 @@ struct WorkerDetailView: View {
                             .foregroundColor(.secondary.opacity(0.5))
                     }
                 }
+                configLink(icon: "link", title: "Bindings 绑定",
+                           destination: WorkerBindingsView(api: vm.api, accountID: vm.selectedAccountID ?? "", scriptName: worker.id))
+                configLink(icon: "globe", title: "自定义域名",
+                           destination: WorkerDomainsView(api: vm.api, accountID: vm.selectedAccountID ?? "", scriptName: worker.id))
+                configLink(icon: "clock.arrow.circlepath", title: "版本与部署 / 回滚",
+                           destination: WorkerVersionsView(api: vm.api, accountID: vm.selectedAccountID ?? "", scriptName: worker.id))
+                configLink(icon: "waveform.path.ecg", title: "日志与指标",
+                           destination: WorkerLogsView(api: vm.api, accountID: vm.selectedAccountID ?? "", scriptName: worker.id))
+                configLink(icon: "paperplane", title: "在线测试请求",
+                           destination: WorkerTestView(scriptName: worker.id, suggestedURL: suggestedTestURL))
+            }
+
+            Section(header: Text("资源关系")) {
+                NavigationLink(destination: WorkerCleanupView(
+                    api: vm.api,
+                    accountID: vm.selectedAccountID ?? "",
+                    worker: worker,
+                    routeScopes: routeScopes,
+                    onWorkerDeleted: {
+                        Task {
+                            await vm.load()
+                            dismiss()
+                        }
+                    }
+                )) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "trash.square")
+                            .foregroundColor(.red)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("资源清理向导")
+                            Text("查看路由、域名、Cron、Secrets 与独立资源，逐项勾选清理")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundColor(.secondary.opacity(0.5))
+                    }
+                }
             }
 
             Section(header: Text("源码")) {
@@ -169,6 +209,33 @@ struct WorkerDetailView: View {
             }
         } message: {
             Text("将永久删除 Workers 脚本「\(worker.displayName)」，此操作不可撤销。")
+        }
+    }
+
+    private var suggestedTestURL: String {
+        guard let pattern = routeScopes.first?.route.pattern else { return "" }
+        var host = pattern
+        if host.hasSuffix("/*") { host = String(host.dropLast(2)) }
+        if host.hasPrefix("*.") { host = String(host.dropFirst(2)) }
+        if host.contains("*") { return "" }
+        return "https://\(host)/"
+    }
+
+    private func configLink<Destination: View>(
+        icon: String,
+        title: String,
+        destination: Destination
+    ) -> some View {
+        NavigationLink(destination: destination) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .foregroundColor(CFTheme.orange)
+                Text(title)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundColor(.secondary.opacity(0.5))
+            }
         }
     }
 
