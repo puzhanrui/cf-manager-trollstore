@@ -666,6 +666,27 @@ final class TokenDiagnosticsViewModel: ObservableObject {
             await probe("流量分析（Analytics:Read）", "读取流量统计") {
                 _ = try await self.api.fetchAnalytics(zoneID: zoneID, days: 1)
             }
+            await probe("Email Routing（Zone Email Routing:Read）", "读取首个域名的邮件转发状态") {
+                _ = try await self.api.fetchEmailRoutingSettings(zoneID: zoneID)
+            }
+            await probe("WAF 自定义规则（Zone WAF:Read）", "读取 WAF 入口规则集") {
+                _ = try await self.api.fetchPhaseEntrypoint(
+                    zoneID: zoneID, phase: "http_request_firewall_custom"
+                )
+            }
+            await probe("限流规则（Rate Limiting:Read）", "读取限流入口规则集") {
+                _ = try await self.api.fetchPhaseEntrypoint(
+                    zoneID: zoneID, phase: "http_ratelimit"
+                )
+            }
+            await probe("重定向/Transform（Transform Rules:Read）", "读取重定向入口规则集") {
+                _ = try await self.api.fetchPhaseEntrypoint(
+                    zoneID: zoneID, phase: "http_request_dynamic_redirect"
+                )
+            }
+            await probe("Zone 分析 GraphQL（Zone Analytics:Read）", "读取近 24 小时分析") {
+                _ = try await self.api.fetchZoneAnalytics(zoneID: zoneID, days: 1)
+            }
         } else {
             checks.append(DiagnosticCheck(
                 title: "域名级权限",
@@ -723,10 +744,34 @@ final class TokenDiagnosticsViewModel: ObservableObject {
             await probe("D1（D1:Read）", "读取 D1 数据库列表") {
                 _ = try await self.api.fetchD1Databases(accountID: accountID)
             }
+            await probe("Tunnel（Cloudflare Tunnel:Read）", "读取 Tunnel 列表") {
+                _ = try await self.api.fetchTunnels(accountID: accountID)
+            }
+            await probe("Access 应用（Access: Apps and Policies:Read）", "读取 Access 应用列表") {
+                _ = try await self.api.fetchAccessApps(accountID: accountID)
+            }
+            await probe("IP 列表（Account Filter Lists:Read）", "读取规则列表") {
+                _ = try await self.api.fetchRuleLists(accountID: accountID)
+            }
+            await probe("Turnstile（Account Turnstile:Read）", "读取 Turnstile 站点") {
+                _ = try await self.api.fetchTurnstileWidgets(accountID: accountID)
+            }
+            await probe("审计日志（Account Audit Logs:Read）", "读取最近一页审计日志") {
+                _ = try await self.api.fetchAuditLogs(
+                    accountID: accountID, page: 1, perPage: 1,
+                    actorEmail: "", actionType: ""
+                )
+            }
+            await probe("Registrar 域名（Registrar:Read）", "读取注册域名与到期日") {
+                _ = try await self.api.fetchRegistrarDomains(accountID: accountID)
+            }
+            await probe("Email 目标地址（Zone Email Routing:Read）", "读取目标地址列表") {
+                _ = try await self.api.fetchEmailAddresses(accountID: accountID)
+            }
             // 写权限无法只读探测，明确写清本批所需权限名。
             checks.append(DiagnosticCheck(
                 title: "本批写操作权限（无法只读探测）",
-                detail: "Pages 部署/域名/变量需 Cloudflare Pages:Edit；R2 桶与域名/CORS/生命周期需 Workers R2 Storage:Edit，对象操作另需 R2 S3 令牌 Object Read & Write；Queues 新建/清空/消费者需 Queues:Edit；D1 新建/删除/导入/SQL 写入需 D1:Edit",
+                detail: "Pages 需 Cloudflare Pages:Edit；R2 需 Workers R2 Storage:Edit，对象另需 R2 S3 令牌；Queues 需 Queues:Edit；D1 需 D1:Edit；Email Routing 需 Zone Email Routing:Edit；Tunnel 需 Cloudflare Tunnel:Edit；Access 策略需 Access: Apps and Policies:Edit；WAF/限流/重定向/Transform 需 Zone WAF:Edit、Rate Limiting:Edit、Transform Rules:Edit；IP 列表需 Account Filter Lists:Edit；Turnstile 需 Account Turnstile:Edit；DDNS/批量改 IP/模板需 DNS:Edit",
                 passed: true,
                 message: "如写操作报 10000，请按此补权限"
             ))

@@ -50,6 +50,13 @@ final class HealthOverviewViewModel: ObservableObject {
     @Published var queueCount: Int?
     @Published var queueBacklog: Int?
     @Published var queueError: String?
+    @Published var tunnelOnline: Int?
+    @Published var tunnelTotal: Int?
+    @Published var tunnelError: String?
+    @Published var emailEnabledCount: Int?
+    @Published var emailCheckedCount: Int = 0
+    @Published var registrarSummary: String?
+    @Published var registrarError: String?
     @Published var isLoading = false
     @Published var lastChecked: Date?
     @Published var errorMessage: String?
@@ -99,6 +106,19 @@ final class HealthOverviewViewModel: ObservableObject {
             if $0.isAbnormal != $1.isAbnormal { return $0.isAbnormal && !$1.isAbnormal }
             return $0.zone.name < $1.zone.name
         }
+
+        var emailEnabled = 0
+        var emailChecked = 0
+        for item in zones {
+            if let settings = try? await api.fetchEmailRoutingSettings(zoneID: item.zone.id) {
+                emailChecked += 1
+                if settings.bool("enabled") == true {
+                    emailEnabled += 1
+                }
+            }
+        }
+        emailCheckedCount = emailChecked
+        emailEnabledCount = emailChecked > 0 ? emailEnabled : nil
 
         if let accountID = selectedAccountID {
             do {
@@ -164,6 +184,44 @@ final class HealthOverviewViewModel: ObservableObject {
                 queueCount = nil
                 queueBacklog = nil
                 queueError = error.localizedDescription
+            }
+            do {
+                let tunnels = try await api.fetchTunnels(accountID: accountID)
+                tunnelTotal = tunnels.count
+                tunnelOnline = tunnels.filter {
+                    ["healthy", "degraded"].contains($0.str("status") ?? "")
+                        || !$0.list("connections").isEmpty
+                }.count
+                tunnelError = nil
+            } catch {
+                tunnelTotal = nil
+                tunnelOnline = nil
+                tunnelError = error.localizedDescription
+            }
+            do {
+                let domains = try await api.fetchRegistrarDomains(accountID: accountID)
+                if domains.isEmpty {
+                    registrarSummary = "账号下没有 Registrar 域名"
+                } else {
+                    let dated = domains.compactMap { domain -> (String, Date)? in
+                        guard let name = domain.str("name"),
+                              let raw = domain.str("expires_at") ?? domain.str("expiry_date"),
+                              let date = Self.parseDate(raw) else { return nil }
+                        return (name, date)
+                    }.sorted { $0.1 < $1.1 }
+                    if let soonest = dated.first {
+                        let days = Calendar.current.dateComponents(
+                            [.day], from: Date(), to: soonest.1
+                        ).day ?? 0
+                        registrarSummary = "共 \(domains.count) 个，最早到期 \(soonest.0) 还剩 \(days) 天"
+                    } else {
+                        registrarSummary = "共 \(domains.count) 个，接口未返回到期日"
+                    }
+                }
+                registrarError = nil
+            } catch {
+                registrarSummary = nil
+                registrarError = error.localizedDescription
             }
         }
 
@@ -411,6 +469,23 @@ struct HealthOverviewView: View {
                     title: "Queues 队列",
                     value: vm.queueCount.map { "\($0) 个" } ?? "读取失败",
                     detail: vm.queueError ?? vm.queueBacklog.map { "积压共 \($0) 条消息（前 20 个队列）" } ?? "积压指标不可用或暂无队列"
+                )
+                healthMetricRow(
+                    title: "Tunnel",
+                    value: vm.tunnelTotal.map { "\(vm.tunnelOnline ?? 0)/\($0) 在线" } ?? "读取失败",
+                    detail: vm.tunnelError ?? "healthy/degraded 或有连接器视为在线"
+                )
+                healthMetricRow(
+                    title: "Email Routing",
+                    value: vm.emailEnabledCount.map { "\($0) 个域名已启用" } ?? "不可用",
+                    detail: vm.emailCheckedCount > 0
+                        ? "已检查 \(vm.emailCheckedCount) 个域名"
+                        : "需要 Zone Email Routing:Read，或域名未启用"
+                )
+                healthMetricRow(
+                    title: "Registrar 域名到期",
+                    value: vm.registrarSummary ?? "读取失败",
+                    detail: vm.registrarError ?? "到期前请确认自动续费与付款方式"
                 )
                 Text("免费额度只是提示，不代替 Cloudflare 账单页；Workers 免费版参考每天 10 万次请求，R2 参考 10 GB 存储。")
                     .font(.caption2).foregroundColor(.secondary)

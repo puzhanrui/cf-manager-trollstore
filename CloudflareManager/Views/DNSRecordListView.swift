@@ -11,6 +11,10 @@ struct DNSRecordListView: View {
     @State private var showImportExport = false
     @State private var showSettings = false
     @State private var showSecurity = false
+    @State private var showDomainTools = false
+    @State private var showEmailRouting = false
+    @State private var showModernRules = false
+    @State private var showAnalytics = false
     @State private var search = ""
     @State private var selection = Set<String>()
     @State private var showBatchDeleteConfirm = false
@@ -127,6 +131,22 @@ struct DNSRecordListView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 HStack(spacing: 14) {
+                    Menu {
+                        Button { showDomainTools = true } label: {
+                            Label("域名工具", systemImage: "wrench.and.screwdriver")
+                        }
+                        Button { showEmailRouting = true } label: {
+                            Label("Email Routing", systemImage: "envelope")
+                        }
+                        Button { showModernRules = true } label: {
+                            Label("现代规则", systemImage: "shield.lefthalf.filled")
+                        }
+                        Button { showAnalytics = true } label: {
+                            Label("Zone 分析", systemImage: "chart.bar")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
                     Button { showSettings = true } label: {
                         Image(systemName: "gearshape")
                     }
@@ -192,6 +212,46 @@ struct DNSRecordListView: View {
                     .toolbar {
                         ToolbarItem(placement: .navigationBarTrailing) {
                             Button("完成") { showSecurity = false }
+                        }
+                    }
+            }
+        }
+        .sheet(isPresented: $showDomainTools) {
+            NavigationView {
+                DomainToolsView(api: api, zone: zone)
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            Button("完成") { showDomainTools = false }
+                        }
+                    }
+            }
+        }
+        .sheet(isPresented: $showEmailRouting) {
+            NavigationView {
+                EmailRoutingView(api: api, zone: zone)
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            Button("完成") { showEmailRouting = false }
+                        }
+                    }
+            }
+        }
+        .sheet(isPresented: $showModernRules) {
+            NavigationView {
+                ModernRulesView(api: api, zone: zone)
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            Button("完成") { showModernRules = false }
+                        }
+                    }
+            }
+        }
+        .sheet(isPresented: $showAnalytics) {
+            NavigationView {
+                ZoneAnalyticsView(api: api, zone: zone)
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            Button("完成") { showAnalytics = false }
                         }
                     }
             }

@@ -21,6 +21,20 @@ struct SecurityView: View {
 
     var body: some View {
         List {
+            Section(header: Text("现代规则")) {
+                NavigationLink(destination: ModernRulesView(api: vm.api, zone: vm.zone)) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "shield.lefthalf.filled").foregroundColor(CFTheme.orange)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("WAF / 限流 / 重定向 / Transform")
+                            Text("新规则优先用现代规则；下方旧式入口保留兼容")
+                                .font(.caption).foregroundColor(.secondary)
+                        }
+                        Spacer()
+                    }
+                }
+            }
+
             Section(header: Text("流量概览（近 7 天）")) {
                 if let stats = vm.analytics {
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
@@ -39,7 +53,7 @@ struct SecurityView: View {
                 }
             }
 
-            Section(header: Text("防火墙规则（\(vm.firewallRules.count)）")) {
+            Section(header: Text("旧式防火墙规则（\(vm.firewallRules.count)）")) {
                 if vm.firewallRules.isEmpty && !vm.isLoading {
                     Text("暂无防火墙规则").font(.caption).foregroundColor(.secondary)
                 }
@@ -88,7 +102,7 @@ struct SecurityView: View {
                 }
             }
 
-            Section(header: Text("Page Rules（\(vm.pageRules.count)）")) {
+            Section(header: Text("旧式 Page Rules（\(vm.pageRules.count)）")) {
                 if vm.pageRules.isEmpty && !vm.isLoading {
                     Text("暂无 Page Rules").font(.caption).foregroundColor(.secondary)
                 }

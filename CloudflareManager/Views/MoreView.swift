@@ -76,6 +76,48 @@ struct MoreView: View {
                     }
                 }
 
+                Section(header: Text("域名与规则")) {
+                    NavigationLink(destination: ZoneFeatureHubView(api: vm.api, title: "域名工具") { zone in AnyView(DomainToolsView(api: vm.api, zone: zone)) }) {
+                        MoreRow(icon: "wrench.and.screwdriver.fill", color: .teal, title: "域名工具（DDNS/模板/体检）", count: nil)
+                    }
+                    NavigationLink(destination: ZoneFeatureHubView(api: vm.api, title: "Email Routing") { zone in AnyView(EmailRoutingView(api: vm.api, zone: zone)) }) {
+                        MoreRow(icon: "envelope.fill", color: .blue, title: "Email Routing 邮件转发", count: nil)
+                    }
+                    NavigationLink(destination: ZoneFeatureHubView(api: vm.api, title: "现代规则") { zone in AnyView(ModernRulesView(api: vm.api, zone: zone)) }) {
+                        MoreRow(icon: "shield.lefthalf.filled", color: CFTheme.orange, title: "现代规则（WAF/限流/重定向）", count: nil)
+                    }
+                    NavigationLink(destination: ZoneFeatureHubView(api: vm.api, title: "Zone 分析") { zone in AnyView(ZoneAnalyticsView(api: vm.api, zone: zone)) }) {
+                        MoreRow(icon: "chart.bar.fill", color: .green, title: "Zone 分析", count: nil)
+                    }
+                }
+
+                Section(header: Text("Zero Trust 与账号")) {
+                    NavigationLink(destination: ZeroTrustView(
+                        api: vm.api,
+                        accountID: vm.selectedAccountID ?? currentAccountID
+                    )) {
+                        MoreRow(icon: "network", color: .indigo, title: "Tunnel / Zero Trust", count: nil)
+                    }
+                    NavigationLink(destination: IPListsView(
+                        api: vm.api,
+                        accountID: vm.selectedAccountID ?? currentAccountID
+                    )) {
+                        MoreRow(icon: "list.bullet.rectangle.fill", color: .purple, title: "IP 列表", count: nil)
+                    }
+                    NavigationLink(destination: TurnstileView(
+                        api: vm.api,
+                        accountID: vm.selectedAccountID ?? currentAccountID
+                    )) {
+                        MoreRow(icon: "checkmark.shield.fill", color: .green, title: "Turnstile 验证", count: nil)
+                    }
+                    NavigationLink(destination: AuditLogsView(
+                        api: vm.api,
+                        accountID: vm.selectedAccountID ?? currentAccountID
+                    )) {
+                        MoreRow(icon: "doc.text.magnifyingglass", color: .gray, title: "账号审计日志", count: nil)
+                    }
+                }
+
                 Section(header: Text("工具")) {
                     NavigationLink(destination: GlobalSearchView(accounts: accounts)) {
                         HStack(spacing: 10) {
@@ -139,7 +181,7 @@ private struct MoreRow: View {
     let icon: String
     let color: Color
     let title: String
-    let count: Int
+    let count: Int?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -151,9 +193,11 @@ private struct MoreRow: View {
                 .cornerRadius(8)
             Text(title)
             Spacer()
-            Text("\(count)")
-                .font(.caption)
-                .foregroundColor(.secondary)
+            if let count = count {
+                Text("\(count)")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
         }
     }
 }

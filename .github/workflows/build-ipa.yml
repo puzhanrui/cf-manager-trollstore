@@ -102,12 +102,12 @@ jobs:
           ## CF Manager v$VERSION ($BUILD)
 
           本版更新：
-          - Pages 真正管理：项目详情、部署列表、重试部署、生产回滚、自定义域名增删与验证状态、Production/Preview 环境变量与 Secrets（只写不回显）、生产分支与构建配置编辑。
-          - R2 桶管理：新建/删除桶、r2.dev 公开开关、自定义域名、CORS 与生命周期规则 JSON 编辑、事件通知只读、账户用量。
-          - R2 对象管理：填写 R2 S3 凭证（存钥匙串）后可浏览文件夹、上传、下载分享、删除、元数据、复制公开链接，传输有进度与取消。
-          - Queues 真正管理：新建/删除、积压指标、清空消息、暂停/恢复投递、延迟与保留期、Worker 消费者增删。
-          - 新增 D1：数据库新建/删除、大小与表结构、SQL 控制台（参数、多语句、危险 SQL 二次确认、结果表格、查询历史）、导入 SQL 文件。
-          - 全局搜索扩展到 Pages/R2/Queues/D1；健康总览补 D1 数量与 Queues 积压；Token 自检补本批权限说明。
+          - 域名工具：DDNS 公网 IPv4/IPv6 获取、选已有 A/AAAA 一键更新与常用收藏、批量切换 IP、VPS/GitHub Pages/邮箱记录模板（冲突预览）、邮箱体检、多解析器 DNS 传播检测、域名资产与 Registrar 到期只读。
+          - Email Routing：状态与启用/停用、所需 MX/TXT 检查与一键补齐、目标地址增删与验证状态、转发规则增删改与启停、Catch-all 修改。
+          - Tunnel / Zero Trust：Tunnel 列表/新建/删除、连接器、公开主机名 ingress 编辑（预览与原配置备份）、私有路由、Access 应用与策略增删改、Gateway/设备只读概览。
+          - 现代规则：WAF 自定义、限流、Redirect、Transform URL/请求头/响应头，表达式/动作/启停/排序与保存回读；旧 Firewall/Page Rules 保留并标注旧式。
+          - IP 列表与条目批量增删；Turnstile 站点增删改与轮换 secret（只显示一次）。
+          - Zone 分析 24h/7d/30d 与账号审计日志分页筛选；全局搜索、健康总览、Token 自检扩展本批资源与权限。
 
           安装：下载 $IPA_NAME，用 TrollStore 覆盖安装，保留原账号与设置。最低 iOS 15.0。
           EOF

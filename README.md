@@ -18,7 +18,7 @@ iOS 15.0+ 原生 SwiftUI App，未签名 IPA，专为巨魔（TrollStore）安�
 - **Workers 管理**（底部 Workers 标签）：脚本列表、**源码在线编辑与部署**、路由绑定/停用/删除、脚本删除、Cron 定时触发管理
 - **Workers 增强**：环境变量 / Secrets 管理（增改删）
 - **KV 存储**（底部 KV 标签）：命名空间管理、键值读写删
-- **更多**（底部更多标签）：Pages / R2 / Queues / D1 管理（见下方 v1.3.0）
+- **更多**（底部更多标签）：Pages / R2 / Queues / D1、域名工具、Email Routing、现代规则、Tunnel/Zero Trust、IP 列表、Turnstile、分析与审计
 - **深色模式**：跟随系统 / 浅色 / 深色（更多 → 设置、安全与远程日志）
 - **Token 权限自检**：逐一探测凭证对各接口的权限，定位「功能不可用」原因
 - **v1.1.0 安全底座**：钥匙串存储、Face ID/设备密码应用锁（默认关）、完整分页、KV 键游标加载
@@ -33,6 +33,12 @@ iOS 15.0+ 原生 SwiftUI App，未签名 IPA，专为巨魔（TrollStore）安�
 - **v1.3.0 R2 管理**（更多 → R2 存储桶）：新建/删除桶（非空接口拒绝）、r2.dev 公开开关、自定义域名、CORS/生命周期规则 JSON 编辑、事件通知只读；对象浏览/上传/下载/删除走 S3 兼容接口，需在桶详情里填 R2 S3 凭证（存钥匙串）
 - **v1.3.0 Queues 管理**（更多 → Queues 队列）：新建/删除、积压指标、清空消息、暂停/恢复投递、延迟与保留期、Worker 消费者增删
 - **v1.3.0 D1 数据库**（更多 → D1 数据库）：新建/删除（输入名称确认）、大小与实时表结构、SQL 控制台（参数、多语句、危险 SQL 二次确认、结果表格横滑、查询历史本机保存）、导入 SQL 文件
+- **v1.4.0 域名工具**（更多 → 域名工具，或域名详情右上角菜单）：DDNS 公网 IP 获取与一键更新/常用收藏、批量切换 IP、VPS/GitHub Pages/邮箱记录模板（冲突预览不静默覆盖）、邮箱体检（MX/SPF/DKIM/DMARC）、多解析器 DNS 传播检测、域名资产与 Registrar 到期只读
+- **v1.4.0 Email Routing**（更多 → Email Routing）：启用/停用、所需 MX/TXT 检查与一键补齐、目标地址增删与验证状态、转发规则增删改与启停、Catch-all 修改；邮箱地址不进远程日志
+- **v1.4.0 Tunnel / Zero Trust**（更多 → Tunnel / Zero Trust）：Tunnel 列表/新建/删除、连接器、公开主机名 ingress 编辑（预览+原配置备份）、私有路由、Access 应用与策略增删改、Gateway/设备/组织只读概览逐项降级
+- **v1.4.0 现代规则**（更多 → 现代规则）：WAF 自定义、限流、Redirect、Transform URL/请求头/响应头，表达式/动作/启停/排序、保存回读与原规则集备份；旧 Firewall/Page Rules 保留并标注旧式
+- **v1.4.0 IP 列表与 Turnstile**（更多）：账号级列表与条目批量增删；Turnstile 站点增删改、轮换 secret（只显示一次，不进日志/历史）
+- **v1.4.0 分析与审计**：Zone 分析 24h/7d/30d（请求/带宽/缓存命中/状态码/国家/热门路径，自绘图表）、账号审计日志分页与筛选；全局搜索扩展 Tunnel/Access/Turnstile/Email 规则，健康总览补 Tunnel 在线、Email 状态与域名到期，Token 自检补本批权限
 
 > 兼容：iOS 15.0+，已在 **iOS 15.3.1 + TrollStore** 环境验证。新增功能仅使用 iOS 15 及以下的 API。
 

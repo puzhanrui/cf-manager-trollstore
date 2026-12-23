@@ -75,6 +75,31 @@ final class GlobalSearchViewModel: ObservableObject {
                 }
             }
 
+            for zone in zones {
+                if results.count >= 500 { break }
+                do {
+                    let rules = try await api.fetchEmailRules(zoneID: zone.id)
+                    for rule in rules {
+                        let matcherValues = rule.list("matchers").compactMap { $0.str("value") }
+                        let destinations = rule.list("actions")
+                            .flatMap { $0.list("value") }
+                            .compactMap { $0.stringValue }
+                        if matches([rule.str("name")] + matcherValues + destinations) {
+                            let maskedMatcher = matcherValues.first
+                                .map { EmailRoutingViewModel.maskedEmail($0) } ?? ""
+                            results.append(GlobalSearchResult(
+                                kind: "Email 规则",
+                                title: rule.str("name") ?? maskedMatcher,
+                                subtitle: "\(zone.name) · \(maskedMatcher) · \(rule.bool("enabled") == false ? "停用" : "启用")",
+                                accountName: account.displayName
+                            ))
+                        }
+                    }
+                } catch {
+                    // 未启用 Email Routing 的域名很多，失败不逐个刷屏。
+                }
+            }
+
             do {
                 let cloudflareAccounts = try await api.fetchAccounts()
                 for cloudflareAccount in cloudflareAccounts {
@@ -156,6 +181,48 @@ final class GlobalSearchViewModel: ObservableObject {
                     } catch {
                         errors.append("\(account.displayName) KV：\(error.localizedDescription)")
                     }
+                    do {
+                        let tunnels = try await api.fetchTunnels(accountID: cloudflareAccount.id)
+                        for tunnel in tunnels where matches([tunnel.str("name"), tunnel.str("status"), tunnel.str("id")]) {
+                            results.append(GlobalSearchResult(
+                                kind: "Tunnel",
+                                title: tunnel.str("name") ?? "未命名 Tunnel",
+                                subtitle: "\(cloudflareAccount.name) · \(tunnel.str("status") ?? "未知状态")",
+                                accountName: account.displayName
+                            ))
+                        }
+                    } catch {
+                        errors.append("\(account.displayName) Tunnel：\(error.localizedDescription)")
+                    }
+                    do {
+                        let apps = try await api.fetchAccessApps(accountID: cloudflareAccount.id)
+                        for app in apps where matches([app.str("name"), app.str("domain"), app.str("type")]) {
+                            results.append(GlobalSearchResult(
+                                kind: "Access",
+                                title: app.str("name") ?? "未命名应用",
+                                subtitle: app.str("domain") ?? cloudflareAccount.name,
+                                accountName: account.displayName
+                            ))
+                        }
+                    } catch {
+                        errors.append("\(account.displayName) Access：\(error.localizedDescription)")
+                    }
+                    do {
+                        let widgets = try await api.fetchTurnstileWidgets(accountID: cloudflareAccount.id)
+                        for widget in widgets {
+                            let domains = widget.list("domains").compactMap { $0.stringValue }
+                            if matches([widget.str("name"), widget.str("sitekey")] + domains) {
+                                results.append(GlobalSearchResult(
+                                    kind: "Turnstile",
+                                    title: widget.str("name") ?? "未命名站点",
+                                    subtitle: domains.joined(separator: ", "),
+                                    accountName: account.displayName
+                                ))
+                            }
+                        }
+                    } catch {
+                        errors.append("\(account.displayName) Turnstile：\(error.localizedDescription)")
+                    }
                 }
             } catch {
                 errors.append("\(account.displayName) Cloudflare 账户：\(error.localizedDescription)")
@@ -180,7 +247,7 @@ struct GlobalSearchView: View {
         List {
             Section {
                 HStack(spacing: 10) {
-                    TextField("搜索域名、DNS、Worker、KV、Pages、R2、Queues、D1", text: $query)
+                    TextField("搜索域名、DNS、Worker、Tunnel、Access、Turnstile、Email 规则等", text: $query)
                         .textInputAutocapitalization(.never)
                         .disableAutocorrection(true)
                         .submitLabel(.search)
