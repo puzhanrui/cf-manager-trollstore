@@ -109,7 +109,7 @@ jobs:
           - IP 列表与条目批量增删；Turnstile 站点增删改与轮换 secret（只显示一次）。
           - Zone 分析 24h/7d/30d 与账号审计日志分页筛选；全局搜索、健康总览、Token 自检扩展本批资源与权限。
 
-          安装：下载 $IPA_NAME，用 TrollStore 覆盖安装，保留原账号与设置。最低 iOS 15.0。
+          安装：下载 ${IPA_NAME}，用 TrollStore 覆盖安装，保留原账号与设置。最低 iOS 15.0。
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --title "CF Manager v$VERSION" --notes-file "$NOTES" --latest
