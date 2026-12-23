@@ -170,7 +170,7 @@ final class CloudflareAPI {
         return all
     }
 
-    func validate    func validate(success: Bool, errors: [CFAPIError]) throws {
+    func validate(success: Bool, errors: [CFAPIError]) throws {
         guard success, errors.isEmpty else {
             let messages = errors.map { "\($0.code): \($0.message)" }
             throw CFServiceError.cloudflare(messages.isEmpty ? ["接口返回失败，请检查凭证权限"] : messages)
