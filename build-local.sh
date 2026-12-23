@@ -22,9 +22,11 @@ xcodebuild \
 APP="build/CloudflareManager.xcarchive/Products/Applications/CloudflareManager.app"
 test -d "$APP" || { echo "ERROR: app bundle not found"; exit 1; }
 
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' CloudflareManager/Info.plist)"
+IPA_NAME="CF-Manager-v${VERSION}.ipa"
 mkdir -p build/Payload
 cp -R "$APP" build/Payload/
 cd build
-zip -qry CloudflareManager.ipa Payload
-ls -lh CloudflareManager.ipa
-echo "IPA ready: $PWD/build/CloudflareManager.ipa"
+zip -qry "$IPA_NAME" Payload
+ls -lh "$IPA_NAME"
+echo "IPA ready: $PWD/build/$IPA_NAME"

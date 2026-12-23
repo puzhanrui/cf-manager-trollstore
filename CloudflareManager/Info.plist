@@ -23,9 +23,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.4.0</string>
+	<string>2.0.0</string>
 	<key>CFBundleVersion</key>
-	<string>5</string>
+	<string>6</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>用于解锁 CF Manager，保护 Cloudflare 账号凭证。</string>
 	<key>CFManagerLogEndpoint</key>

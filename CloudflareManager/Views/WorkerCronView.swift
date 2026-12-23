@@ -6,6 +6,7 @@ struct WorkerCronView: View {
 
     @State private var showAdd = false
     @State private var newCron = ""
+    @State private var deletingCron: String?
 
     init(api: CloudflareAPI, accountID: String, scriptName: String) {
         _vm = StateObject(wrappedValue: WorkerCronViewModel(
@@ -39,7 +40,7 @@ struct WorkerCronView: View {
                     .padding(.vertical, 2)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) {
-                            Task { await vm.remove(cron) }
+                            deletingCron = cron
                         } label: {
                             Label("删除", systemImage: "trash")
                         }
@@ -63,6 +64,20 @@ struct WorkerCronView: View {
             Button("好", role: .cancel) {}
         } message: {
             Text(vm.errorMessage ?? "")
+        }
+        .alert("删除 Cron 定时触发", isPresented: Binding(
+            get: { deletingCron != nil },
+            set: { if !$0 { deletingCron = nil } }
+        )) {
+            Button("取消", role: .cancel) { deletingCron = nil }
+            Button("删除", role: .destructive) {
+                if let cron = deletingCron {
+                    deletingCron = nil
+                    Task { await vm.remove(cron) }
+                }
+            }
+        } message: {
+            Text("删除后 Worker 不再按这个表达式定时运行。确定删除吗？")
         }
         .alert("添加 Cron 表达式", isPresented: $showAdd) {
             TextField("*/5 * * * *", text: $newCron)

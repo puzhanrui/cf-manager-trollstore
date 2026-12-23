@@ -6,6 +6,8 @@ struct SSLCertificatesView: View {
 
     @State private var showAddCAA = false
     @State private var newCAAIssuer = "letsencrypt.org"
+    @State private var revokingCert: CFOriginCACertificate?
+    @State private var deletingCAA: CFDNSRecord?
 
     init(api: CloudflareAPI, zone: CFZone) {
         _vm = StateObject(wrappedValue: SSLCertificatesViewModel(api: api, zone: zone))
@@ -36,6 +38,34 @@ struct SSLCertificatesView: View {
             Button("好", role: .cancel) {}
         } message: {
             Text(vm.errorMessage ?? "")
+        }
+        .alert("吊销 Origin CA 证书", isPresented: Binding(
+            get: { revokingCert != nil },
+            set: { if !$0 { revokingCert = nil } }
+        )) {
+            Button("取消", role: .cancel) { revokingCert = nil }
+            Button("吊销", role: .destructive) {
+                if let cert = revokingCert {
+                    revokingCert = nil
+                    Task { await vm.revokeOriginCert(cert) }
+                }
+            }
+        } message: {
+            Text("吊销后使用这张证书的源站可能无法通过验证，且不可恢复。确定吊销吗？")
+        }
+        .alert("删除 CAA 记录", isPresented: Binding(
+            get: { deletingCAA != nil },
+            set: { if !$0 { deletingCAA = nil } }
+        )) {
+            Button("取消", role: .cancel) { deletingCAA = nil }
+            Button("删除", role: .destructive) {
+                if let record = deletingCAA {
+                    deletingCAA = nil
+                    Task { await vm.deleteCAA(record) }
+                }
+            }
+        } message: {
+            Text("删除后证书颁发限制会改变，确定删除这条 CAA 记录吗？")
         }
         .alert("添加 CAA 记录", isPresented: $showAddCAA) {
             TextField("letsencrypt.org", text: $newCAAIssuer)
@@ -180,7 +210,7 @@ struct SSLCertificatesView: View {
                 .padding(.vertical, 2)
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     Button(role: .destructive) {
-                        Task { await vm.revokeOriginCert(cert) }
+                        revokingCert = cert
                     } label: {
                         Label("吊销", systemImage: "xmark.seal")
                     }
@@ -209,7 +239,7 @@ struct SSLCertificatesView: View {
                 .padding(.vertical, 2)
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     Button(role: .destructive) {
-                        Task { await vm.deleteCAA(record) }
+                        deletingCAA = record
                     } label: {
                         Label("删除", systemImage: "trash")
                     }

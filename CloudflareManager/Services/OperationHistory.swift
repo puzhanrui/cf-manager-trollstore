@@ -133,7 +133,7 @@ final class OperationHistoryStore: ObservableObject {
             let data = try JSONEncoder().encode(entries)
             try data.write(to: url, options: .atomic)
         } catch {
-            RemoteLog.shared.log(event: "history_save_failed", level: "error", detail: error.localizedDescription)
+            RemoteLog.shared.log(event: "history_save_failed", level: "error", detail: "local_file_write")
         }
     }
 }

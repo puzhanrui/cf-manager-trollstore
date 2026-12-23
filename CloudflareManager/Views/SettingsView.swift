@@ -1,11 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// 应用设置：外观、安全、远程日志、历史、版本与诊断入口
+/// 应用设置：外观、安全、远程日志、版本与诊断入口
 struct SettingsView: View {
     let api: CloudflareAPI
-    let accounts: [CFAccount]
-    let currentAccountID: String
 
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var appLock: AppLockManager
@@ -19,10 +17,8 @@ struct SettingsView: View {
     @State private var latestReleaseURL: URL?
     @State private var isCheckingUpdate = false
 
-    init(api: CloudflareAPI, accounts: [CFAccount] = [], currentAccountID: String = "") {
+    init(api: CloudflareAPI) {
         self.api = api
-        self.accounts = accounts
-        self.currentAccountID = currentAccountID
     }
 
     private let themeOptions: [(value: Int, label: String)] = [
@@ -70,15 +66,6 @@ struct SettingsView: View {
                 .disabled(!appLock.isEnabled)
                 if let error = appLock.lastError {
                     Text(error).font(.caption).foregroundColor(.red)
-                }
-            }
-
-            Section(header: Text("工具")) {
-                NavigationLink(destination: GlobalSearchView(accounts: accounts)) {
-                    Label("全局搜索", systemImage: "magnifyingglass")
-                }
-                NavigationLink(destination: HistoryView(api: api, currentAccountID: currentAccountID)) {
-                    Label("操作历史与 DNS 快照", systemImage: "clock.arrow.circlepath")
                 }
             }
 
@@ -250,7 +237,7 @@ struct SettingsView: View {
             RemoteLog.shared.log(event: "update_check_completed", detail: "latest=\(latest)")
         } catch {
             updateMessage = "检查失败：\(error.localizedDescription)"
-            RemoteLog.shared.log(event: "update_check_failed", level: "error", detail: error.localizedDescription)
+            RemoteLog.shared.log(event: "update_check_failed", level: "error", detail: "network_or_decode")
         }
     }
 

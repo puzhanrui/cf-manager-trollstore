@@ -648,6 +648,12 @@ final class TokenDiagnosticsViewModel: ObservableObject {
         }
 
         if let zoneID = firstZoneID {
+            await probe("DNS 记录（DNS:Read）", "读取 DNS 记录") {
+                _ = try await self.api.fetchRecords(zoneID: zoneID)
+            }
+            await probe("Workers 路由（Workers Routes:Read）", "读取 Workers 路由") {
+                _ = try await self.api.fetchRoutes(zoneID: zoneID)
+            }
             await probe("域名设置（Zone Settings:Read）", "读取 zone settings") {
                 _ = try await self.api.fetchZoneSettings(zoneID: zoneID)
             }
@@ -660,7 +666,19 @@ final class TokenDiagnosticsViewModel: ObservableObject {
             await probe("DNSSEC（DNSSEC:Read）", "读取 DNSSEC 配置") {
                 _ = try await self.api.fetchDNSSEC(zoneID: zoneID)
             }
-            await probe("缓存规则（Cache Rules）", "读取 Cache Rules") {
+            await probe("IP 访问规则（Firewall Services:Read）", "读取 IP 访问规则") {
+                _ = try await self.api.fetchIPAccessRules(zoneID: zoneID)
+            }
+            await probe("Zone Lockdown（Firewall Services:Read）", "读取 Zone Lockdown") {
+                _ = try await self.api.fetchZoneLockdowns(zoneID: zoneID)
+            }
+            await probe("SSL 证书包（SSL and Certificates:Read）", "读取证书包") {
+                _ = try await self.api.fetchCertificatePacks(zoneID: zoneID)
+            }
+            await probe("Origin CA（Origin CA:Read）", "读取 Origin CA 证书") {
+                _ = try await self.api.fetchOriginCACertificates(zoneID: zoneID)
+            }
+            await probe("缓存规则（Cache Rules:Read）", "读取 Cache Rules") {
                 _ = try await self.api.fetchCacheRuleset(zoneID: zoneID)
             }
             await probe("流量分析（Analytics:Read）", "读取流量统计") {
@@ -750,6 +768,9 @@ final class TokenDiagnosticsViewModel: ObservableObject {
             await probe("Access 应用（Access: Apps and Policies:Read）", "读取 Access 应用列表") {
                 _ = try await self.api.fetchAccessApps(accountID: accountID)
             }
+            await probe("Gateway 规则（Zero Trust:Read）", "读取 Gateway 规则") {
+                _ = try await self.api.fetchGatewayRules(accountID: accountID)
+            }
             await probe("IP 列表（Account Filter Lists:Read）", "读取规则列表") {
                 _ = try await self.api.fetchRuleLists(accountID: accountID)
             }
@@ -770,8 +791,8 @@ final class TokenDiagnosticsViewModel: ObservableObject {
             }
             // 写权限无法只读探测，明确写清本批所需权限名。
             checks.append(DiagnosticCheck(
-                title: "本批写操作权限（无法只读探测）",
-                detail: "Pages 需 Cloudflare Pages:Edit；R2 需 Workers R2 Storage:Edit，对象另需 R2 S3 令牌；Queues 需 Queues:Edit；D1 需 D1:Edit；Email Routing 需 Zone Email Routing:Edit；Tunnel 需 Cloudflare Tunnel:Edit；Access 策略需 Access: Apps and Policies:Edit；WAF/限流/重定向/Transform 需 Zone WAF:Edit、Rate Limiting:Edit、Transform Rules:Edit；IP 列表需 Account Filter Lists:Edit；Turnstile 需 Account Turnstile:Edit；DDNS/批量改 IP/模板需 DNS:Edit",
+                title: "全部写操作权限（无法只读探测）",
+                detail: "DNS/DDNS/模板需 DNS:Edit；域名设置需 Zone Settings:Edit；暂停解析需 Zone:Edit；清缓存需 Cache Purge；旧防火墙/IP/Lockdown 需 Firewall Services:Edit；旧 Page Rules 需 Page Rules:Edit；SSL/DNSSEC 需 SSL and Certificates:Edit、DNSSEC:Edit；Origin CA 吊销需 Origin CA:Edit；Cache Rules 需 Cache Rules:Edit；Workers/路由/Bindings/版本回滚/Secrets/Cron 需 Workers Scripts:Edit 与 Workers Routes:Edit；KV 需 Workers KV Storage:Edit；Pages 需 Cloudflare Pages:Edit；R2 需 Workers R2 Storage:Edit，对象另需 R2 S3 令牌；Queues 需 Queues:Edit；D1 需 D1:Edit；Email Routing 需 Zone Email Routing:Edit；Tunnel 需 Cloudflare Tunnel:Edit；Access 策略需 Access: Apps and Policies:Edit；WAF/限流/重定向/Transform 需 Zone WAF:Edit、Rate Limiting:Edit、Transform Rules:Edit；IP 列表需 Account Filter Lists:Edit；Turnstile 需 Account Turnstile:Edit",
                 passed: true,
                 message: "如写操作报 10000，请按此补权限"
             ))

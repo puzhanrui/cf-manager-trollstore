@@ -7,6 +7,8 @@ struct SecurityView: View {
     @State private var showFirewallEditor = false
     @State private var showPageRuleEditor = false
     @State private var showPurgeURLs = false
+    @State private var deletingFirewallRule: CFFirewallRule?
+    @State private var deletingPageRule: CFPageRule?
 
     init(api: CloudflareAPI, zone: CFZone) {
         _vm = StateObject(wrappedValue: SecurityViewModel(api: api, zone: zone))
@@ -86,7 +88,7 @@ struct SecurityView: View {
                     .padding(.vertical, 3)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) {
-                            Task { await vm.deleteFirewallRule(rule) }
+                            deletingFirewallRule = rule
                         } label: {
                             Label("删除", systemImage: "trash")
                         }
@@ -126,7 +128,7 @@ struct SecurityView: View {
                     }
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) {
-                            Task { await vm.deletePageRule(rule) }
+                            deletingPageRule = rule
                         } label: {
                             Label("删除", systemImage: "trash")
                         }
@@ -164,6 +166,34 @@ struct SecurityView: View {
             Button("好", role: .cancel) {}
         } message: {
             Text(vm.errorMessage ?? "")
+        }
+        .alert("删除旧式防火墙规则", isPresented: Binding(
+            get: { deletingFirewallRule != nil },
+            set: { if !$0 { deletingFirewallRule = nil } }
+        )) {
+            Button("取消", role: .cancel) { deletingFirewallRule = nil }
+            Button("删除", role: .destructive) {
+                if let rule = deletingFirewallRule {
+                    deletingFirewallRule = nil
+                    Task { await vm.deleteFirewallRule(rule) }
+                }
+            }
+        } message: {
+            Text("删除后不可恢复。新规则建议改用现代规则，确定删除这条旧式规则吗？")
+        }
+        .alert("删除旧式 Page Rule", isPresented: Binding(
+            get: { deletingPageRule != nil },
+            set: { if !$0 { deletingPageRule = nil } }
+        )) {
+            Button("取消", role: .cancel) { deletingPageRule = nil }
+            Button("删除", role: .destructive) {
+                if let rule = deletingPageRule {
+                    deletingPageRule = nil
+                    Task { await vm.deletePageRule(rule) }
+                }
+            }
+        } message: {
+            Text("删除后不可恢复。确定删除这条旧式 Page Rule 吗？")
         }
         .sheet(isPresented: $showFirewallEditor) {
             FirewallRuleEditorView(vm: vm)

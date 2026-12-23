@@ -5,6 +5,7 @@ struct CachePerformanceView: View {
     @StateObject private var vm: CachePerformanceViewModel
 
     @State private var showRuleEditor = false
+    @State private var deletingRule: CFCacheRule?
 
     init(api: CloudflareAPI, zone: CFZone) {
         _vm = StateObject(wrappedValue: CachePerformanceViewModel(api: api, zone: zone))
@@ -107,7 +108,7 @@ struct CachePerformanceView: View {
                     .padding(.vertical, 3)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) {
-                            Task { await vm.deleteCacheRule(rule) }
+                            deletingRule = rule
                         } label: {
                             Label("删除", systemImage: "trash")
                         }
@@ -130,6 +131,20 @@ struct CachePerformanceView: View {
             Button("好", role: .cancel) {}
         } message: {
             Text(vm.errorMessage ?? "")
+        }
+        .alert("删除缓存规则", isPresented: Binding(
+            get: { deletingRule != nil },
+            set: { if !$0 { deletingRule = nil } }
+        )) {
+            Button("取消", role: .cancel) { deletingRule = nil }
+            Button("删除", role: .destructive) {
+                if let rule = deletingRule {
+                    deletingRule = nil
+                    Task { await vm.deleteCacheRule(rule) }
+                }
+            }
+        } message: {
+            Text("删除后不可恢复，确定删除这条缓存规则吗？")
         }
         .sheet(isPresented: $showRuleEditor) {
             CacheRuleEditorView(vm: vm)

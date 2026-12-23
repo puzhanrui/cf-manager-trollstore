@@ -18,6 +18,7 @@ struct DNSRecordListView: View {
     @State private var search = ""
     @State private var selection = Set<String>()
     @State private var showBatchDeleteConfirm = false
+    @State private var deletingRecord: CFDNSRecord?
 
     init(zone: CFZone, api: CloudflareAPI) {
         self.zone = zone
@@ -89,7 +90,7 @@ struct DNSRecordListView: View {
                     }
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) {
-                            Task { await vm.delete(record) }
+                            deletingRecord = record
                         } label: {
                             Label("删除", systemImage: "trash")
                         }
@@ -122,6 +123,21 @@ struct DNSRecordListView: View {
             }
         } message: {
             Text("将删除选中的 \(selection.count) 条 DNS 记录，此操作不可撤销。")
+        }
+
+        .alert("删除 DNS 记录", isPresented: Binding(
+            get: { deletingRecord != nil },
+            set: { if !$0 { deletingRecord = nil } }
+        )) {
+            Button("取消", role: .cancel) { deletingRecord = nil }
+            Button("删除", role: .destructive) {
+                if let record = deletingRecord {
+                    deletingRecord = nil
+                    Task { await vm.delete(record) }
+                }
+            }
+        } message: {
+            Text("删除前会自动保存 DNS 快照，可在操作历史恢复。确定删除这条记录吗？")
         }
         .alert("操作失败", isPresented: errorBinding) {
             Button("好", role: .cancel) {}

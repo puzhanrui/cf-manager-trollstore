@@ -6,6 +6,8 @@ struct SecurityEmergencyView: View {
 
     @State private var showIPEditor = false
     @State private var showLockdownEditor = false
+    @State private var deletingIPRule: CFIPAccessRule?
+    @State private var deletingLockdown: CFZoneLockdown?
 
     init(api: CloudflareAPI, zone: CFZone) {
         _vm = StateObject(wrappedValue: SecurityEmergencyViewModel(api: api, zone: zone))
@@ -96,7 +98,7 @@ struct SecurityEmergencyView: View {
                     .padding(.vertical, 3)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) {
-                            Task { await vm.deleteIPRule(rule) }
+                            deletingIPRule = rule
                         } label: {
                             Label("删除", systemImage: "trash")
                         }
@@ -132,7 +134,7 @@ struct SecurityEmergencyView: View {
                     .padding(.vertical, 3)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) {
-                            Task { await vm.deleteLockdown(item) }
+                            deletingLockdown = item
                         } label: {
                             Label("删除", systemImage: "trash")
                         }
@@ -155,6 +157,34 @@ struct SecurityEmergencyView: View {
             Button("好", role: .cancel) {}
         } message: {
             Text(vm.errorMessage ?? "")
+        }
+        .alert("删除 IP 访问规则", isPresented: Binding(
+            get: { deletingIPRule != nil },
+            set: { if !$0 { deletingIPRule = nil } }
+        )) {
+            Button("取消", role: .cancel) { deletingIPRule = nil }
+            Button("删除", role: .destructive) {
+                if let rule = deletingIPRule {
+                    deletingIPRule = nil
+                    Task { await vm.deleteIPRule(rule) }
+                }
+            }
+        } message: {
+            Text("删除后这条拦截/挑战/放行规则立即失效。确定删除吗？")
+        }
+        .alert("删除 Zone Lockdown", isPresented: Binding(
+            get: { deletingLockdown != nil },
+            set: { if !$0 { deletingLockdown = nil } }
+        )) {
+            Button("取消", role: .cancel) { deletingLockdown = nil }
+            Button("删除", role: .destructive) {
+                if let item = deletingLockdown {
+                    deletingLockdown = nil
+                    Task { await vm.deleteLockdown(item) }
+                }
+            }
+        } message: {
+            Text("删除后受限 URL 不再只允许指定 IP 访问。确定删除吗？")
         }
         .sheet(isPresented: $showIPEditor) {
             IPAccessRuleEditorView(vm: vm)

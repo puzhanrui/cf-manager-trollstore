@@ -102,12 +102,13 @@ jobs:
           ## CF Manager v$VERSION ($BUILD)
 
           本版更新：
-          - 域名工具：DDNS 公网 IPv4/IPv6 获取、选已有 A/AAAA 一键更新与常用收藏、批量切换 IP、VPS/GitHub Pages/邮箱记录模板（冲突预览）、邮箱体检、多解析器 DNS 传播检测、域名资产与 Registrar 到期只读。
-          - Email Routing：状态与启用/停用、所需 MX/TXT 检查与一键补齐、目标地址增删与验证状态、转发规则增删改与启停、Catch-all 修改。
-          - Tunnel / Zero Trust：Tunnel 列表/新建/删除、连接器、公开主机名 ingress 编辑（预览与原配置备份）、私有路由、Access 应用与策略增删改、Gateway/设备只读概览。
-          - 现代规则：WAF 自定义、限流、Redirect、Transform URL/请求头/响应头，表达式/动作/启停/排序与保存回读；旧 Firewall/Page Rules 保留并标注旧式。
-          - IP 列表与条目批量增删；Turnstile 站点增删改与轮换 secret（只显示一次）。
-          - Zone 分析 24h/7d/30d 与账号审计日志分页筛选；全局搜索、健康总览、Token 自检扩展本批资源与权限。
+          - v2.0.0 合并复查版：四批功能完整合并，入口去重（全局搜索与操作历史统一在「更多 → 工具」），旧 Firewall/Page Rules 明确标注旧式并引导现代规则。
+          - 安全与可靠性：凭证钥匙串存储与旧版自动迁移、Face ID/设备密码应用锁、完整分页与 KV 游标、操作历史与 DNS 快照恢复、全局搜索、版本检查。
+          - 远程日志：上报到独立域名 cflogs.susu888.us.ci，只记启动/页面/操作结果/错误码/耗时/数量，不记 Token、DNS 值、Worker 源码、KV 值、Secrets、邮箱、SQL、搜索词或对象键；设置里可关闭、改 endpoint、复制设备号、发送测试。
+          - 健康与 Workers：健康总览、资源清理向导、Bindings、自定义域名、版本/部署回滚、Tail 实时日志、调用指标、新建 Worker、在线测试。
+          - 数据平台：Pages 部署/回滚/域名/变量，R2 桶与对象（对象需单独 R2 S3 令牌）、Queues、D1 表结构/SQL/导入。
+          - 域名与安全：DDNS/批量切换 IP/模板/邮箱体检/传播检测、Email Routing、Tunnel/Zero Trust、现代 WAF/限流/Redirect/Transform、IP 列表、Turnstile、Zone 分析与审计日志。
+          - 复查修复：左滑删除/吊销/停用等危险操作统一二次确认；Token 自检补 DNS、路由、IP/Lockdown、SSL/Origin CA、Gateway 等只读探测与全部写权限说明；README 补全权限矩阵、已知限制与真机回归清单。
 
           安装：下载 ${IPA_NAME}，用 TrollStore 覆盖安装，保留原账号与设置。最低 iOS 15.0。
           EOF

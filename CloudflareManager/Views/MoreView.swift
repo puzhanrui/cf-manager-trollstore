@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 「更多」标签页：Workers 生态（Pages / R2 / Queues）与应用设置入口
+/// 「更多」标签页：健康、生态、域名规则、Zero Trust、工具与应用设置入口
 struct MoreView: View {
     @StateObject private var vm: EcosystemViewModel
     let accounts: [CFAccount]
@@ -136,11 +136,7 @@ struct MoreView: View {
                 }
 
                 Section(header: Text("应用")) {
-                    NavigationLink(destination: SettingsView(
-                        api: vm.api,
-                        accounts: accounts,
-                        currentAccountID: currentAccountID
-                    )) {
+                    NavigationLink(destination: SettingsView(api: vm.api)) {
                         HStack(spacing: 10) {
                             Image(systemName: "gearshape.fill").foregroundColor(.gray)
                             Text("设置、安全与远程日志")

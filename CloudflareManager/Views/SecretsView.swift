@@ -9,6 +9,7 @@ struct SecretsView: View {
     @State private var editName = ""
     @State private var editText = ""
     @State private var editingExisting = false
+    @State private var deletingSecret: CFSecret?
 
     init(api: CloudflareAPI, accountID: String, scriptName: String) {
         _vm = StateObject(wrappedValue: SecretsViewModel(
@@ -60,7 +61,7 @@ struct SecretsView: View {
                         }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(role: .destructive) {
-                                Task { await vm.delete(secret) }
+                                deletingSecret = secret
                             } label: {
                                 Label("删除", systemImage: "trash")
                             }
@@ -78,6 +79,20 @@ struct SecretsView: View {
                 Button("好", role: .cancel) {}
             } message: {
                 Text(vm.errorMessage ?? "")
+            }
+            .alert("删除环境变量 / Secret", isPresented: Binding(
+                get: { deletingSecret != nil },
+                set: { if !$0 { deletingSecret = nil } }
+            )) {
+                Button("取消", role: .cancel) { deletingSecret = nil }
+                Button("删除", role: .destructive) {
+                if let secret = deletingSecret {
+                    deletingSecret = nil
+                    Task { await vm.delete(secret) }
+                }
+                }
+            } message: {
+                Text("删除后 Worker 立即读不到这个变量，值不可恢复。确定删除吗？")
             }
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {

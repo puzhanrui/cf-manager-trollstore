@@ -6,6 +6,7 @@ struct AccountManagerView: View {
 
     @State private var showAdd = false
     @State private var editing: CFAccount?
+    @State private var deleting: CFAccount?
 
     var body: some View {
         NavigationView {
@@ -73,7 +74,7 @@ struct AccountManagerView: View {
                             }
                             .tint(.blue)
                             Button(role: .destructive) {
-                                store.delete(account)
+                                deleting = account
                             } label: {
                                 Label("删除", systemImage: "trash")
                             }
@@ -101,6 +102,20 @@ struct AccountManagerView: View {
                         Button("完成") { dismiss() }
                     }
                 }
+            }
+            .alert("删除本机账号", isPresented: Binding(
+                get: { deleting != nil },
+                set: { if !$0 { deleting = nil } }
+            )) {
+                Button("取消", role: .cancel) { deleting = nil }
+                Button("删除", role: .destructive) {
+                    if let account = deleting {
+                        deleting = nil
+                        store.delete(account)
+                    }
+                }
+            } message: {
+                Text("只删除这台手机上保存的账号和钥匙串凭证，不会删除 Cloudflare 账号本身。确定删除吗？")
             }
             .sheet(isPresented: $showAdd) {
                 AccountAddSheet(store: store)

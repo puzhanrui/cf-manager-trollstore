@@ -9,6 +9,7 @@ struct KVView: View {
     @State private var showCreateNamespace = false
     @State private var newNamespaceTitle = ""
     @State private var showAccountPicker = false
+    @State private var deletingNamespace: CFKVNamespace?
 
     init(api: CloudflareAPI, showAccountManager: Binding<Bool>) {
         _vm = StateObject(wrappedValue: KVViewModel(api: api))
@@ -68,7 +69,7 @@ struct KVView: View {
                             }
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button(role: .destructive) {
-                                    Task { await vm.deleteNamespace(ns) }
+                                    deletingNamespace = ns
                                 } label: {
                                     Label("删除", systemImage: "trash")
                                 }
@@ -87,6 +88,20 @@ struct KVView: View {
                 Button("好", role: .cancel) {}
             } message: {
                 Text(vm.errorMessage ?? "")
+            }
+            .alert("删除 KV 命名空间", isPresented: Binding(
+                get: { deletingNamespace != nil },
+                set: { if !$0 { deletingNamespace = nil } }
+            )) {
+                Button("取消", role: .cancel) { deletingNamespace = nil }
+                Button("删除", role: .destructive) {
+                if let namespace = deletingNamespace {
+                    deletingNamespace = nil
+                    Task { await vm.deleteNamespace(namespace) }
+                }
+                }
+            } message: {
+                Text("整个命名空间及其全部键值会被永久删除，不可恢复。确定删除吗？")
             }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -162,6 +177,7 @@ private struct KVKeysView: View {
     @State private var keyName = ""
     @State private var keyValue = ""
     @State private var search = ""
+    @State private var deletingKey: CFKVKey?
 
     private var filtered: [CFKVKey] {
         let q = search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -189,7 +205,7 @@ private struct KVKeysView: View {
                     }
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) {
-                            Task { await vm.deleteValue(namespaceID: namespace.id, key: key.name) }
+                            deletingKey = key
                         } label: {
                             Label("删除", systemImage: "trash")
                         }
@@ -226,6 +242,20 @@ private struct KVKeysView: View {
                     Image(systemName: "plus.circle.fill")
                 }
             }
+        }
+        .alert("删除 KV 键", isPresented: Binding(
+            get: { deletingKey != nil },
+            set: { if !$0 { deletingKey = nil } }
+        )) {
+            Button("取消", role: .cancel) { deletingKey = nil }
+            Button("删除", role: .destructive) {
+                if let key = deletingKey {
+                    deletingKey = nil
+                    Task { await vm.deleteValue(namespaceID: namespace.id, key: key.name) }
+                }
+            }
+        } message: {
+            Text("这个键及其值会被永久删除，历史中不保存值。确定删除吗？")
         }
         .sheet(isPresented: $showEditor) {
             KVValueEditorView(

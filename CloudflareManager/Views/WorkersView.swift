@@ -10,6 +10,7 @@ struct WorkersView: View {
     @State private var showCreate = false
     @State private var showAccountPicker = false
     @State private var createdWorkerID: String?
+    @State private var disablingRoute: WorkerRouteScope?
 
     init(api: CloudflareAPI, showAccountManager: Binding<Bool>) {
         _vm = StateObject(wrappedValue: WorkersViewModel(api: api))
@@ -125,7 +126,7 @@ struct WorkersView: View {
                             }
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button(role: .destructive) {
-                                    Task { await vm.deleteRoute(scope) }
+                                    disablingRoute = scope
                                 } label: {
                                     Label("停用", systemImage: "xmark.circle")
                                 }
@@ -163,6 +164,20 @@ struct WorkersView: View {
                 Button("取消", role: .cancel) {}
             } message: {
                 Text(vm.errorMessage ?? "")
+            }
+            .alert("停用 Worker 路由", isPresented: Binding(
+                get: { disablingRoute != nil },
+                set: { if !$0 { disablingRoute = nil } }
+            )) {
+                Button("取消", role: .cancel) { disablingRoute = nil }
+                Button("停用", role: .destructive) {
+                if let scope = disablingRoute {
+                    disablingRoute = nil
+                    Task { await vm.deleteRoute(scope) }
+                }
+                }
+            } message: {
+                Text("删除这条路由后，对应路径不再由这个 Worker 处理。确定停用吗？")
             }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {

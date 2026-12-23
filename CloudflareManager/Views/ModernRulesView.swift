@@ -857,6 +857,7 @@ final class IPListItemsViewModel: ObservableObject {
 struct IPListItemsView: View {
     @StateObject private var vm: IPListItemsViewModel
     @State private var showAdd = false
+    @State private var deletingItem: CFJSONValue?
 
     init(api: CloudflareAPI, accountID: String, list: CFJSONValue) {
         _vm = StateObject(wrappedValue: IPListItemsViewModel(
@@ -879,7 +880,7 @@ struct IPListItemsView: View {
                     }
                     .swipeActions(edge: .trailing) {
                         Button(role: .destructive) {
-                            Task { await vm.delete(item: item.raw) }
+                            deletingItem = item.raw
                         } label: {
                             Label("删除", systemImage: "trash")
                         }
@@ -908,6 +909,21 @@ struct IPListItemsView: View {
             Button("好", role: .cancel) {}
         } message: {
             Text(vm.errorMessage ?? "")
+        }
+
+        .alert("删除 IP 列表条目", isPresented: Binding(
+            get: { deletingItem != nil },
+            set: { if !$0 { deletingItem = nil } }
+        )) {
+            Button("取消", role: .cancel) { deletingItem = nil }
+            Button("删除", role: .destructive) {
+                if let item = deletingItem {
+                    deletingItem = nil
+                    Task { await vm.delete(item: item) }
+                }
+            }
+        } message: {
+            Text("删除后引用这个列表的规则立即不再包含该条目。确定删除吗？")
         }
         .sheet(isPresented: $showAdd) {
             IPListItemAddView(kind: vm.kind) { values, comment in
