@@ -207,7 +207,7 @@ extension CloudflareAPI {
         bucketName: String
     ) async throws -> CFR2EventNotificationsResult {
         let request = try makeRequest(
-            path: "/accounts/\(accountID)/r2/buckets/\(enc(bucketName))/event_notifications"
+            path: "/accounts/\(accountID)/event_notifications/r2/\(enc(bucketName))/configuration"
         )
         return try decodeFull(
             try await perform(request),

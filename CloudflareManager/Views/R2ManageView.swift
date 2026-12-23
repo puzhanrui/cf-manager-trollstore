@@ -417,25 +417,10 @@ struct R2BucketDetailView: View {
         } message: {
             Text(vm.errorMessage ?? "")
         }
-        .alert("添加自定义域名", isPresented: $showAddDomain) {
-            TextField("files.example.com", text: $newDomain)
-                .textInputAutocapitalization(.never)
-                .disableAutocorrection(true)
-            TextField("Zone ID（可留空自动识别）", text: $newDomainZoneID)
-                .textInputAutocapitalization(.never)
-                .disableAutocorrection(true)
-            Button("取消", role: .cancel) {}
-            Button("添加") {
-                let domain = newDomain.trimmingCharacters(in: .whitespaces)
-                let zoneID = newDomainZoneID.trimmingCharacters(in: .whitespaces)
-                newDomain = ""
-                newDomainZoneID = ""
-                if !domain.isEmpty {
-                    Task { await vm.addCustomDomain(domain: domain, zoneID: zoneID) }
-                }
+        .sheet(isPresented: $showAddDomain) {
+            R2DomainAddView(api: vm.api) { domain, zoneID in
+                Task { await vm.addCustomDomain(domain: domain, zoneID: zoneID) }
             }
-        } message: {
-            Text("域名所在 Zone 必须在同一 Cloudflare 账户下。")
         }
         .alert("删除存储桶", isPresented: $showDeleteBucket) {
             TextField("输入桶名确认", text: $deleteConfirmText)
@@ -664,6 +649,70 @@ private struct R2RulesEditorView: View {
     private func validateAndConfirm() {
         if parseRules() != nil {
             showConfirm = true
+        }
+    }
+}
+
+
+private struct R2DomainAddView: View {
+    let api: CloudflareAPI
+    let onSave: (String, String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var domain = ""
+    @State private var zones: [CFZone] = []
+    @State private var zoneID = ""
+    @State private var loadError: String?
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section(header: Text("自定义域名")) {
+                    TextField("files.example.com", text: $domain)
+                        .textInputAutocapitalization(.never)
+                        .disableAutocorrection(true)
+                    if zones.isEmpty {
+                        Text(loadError ?? "正在读取域名列表…")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    } else {
+                        Picker("所属域名 Zone", selection: $zoneID) {
+                            Text("请选择").tag("")
+                            ForEach(zones) { zone in
+                                Text(zone.name).tag(zone.id)
+                            }
+                        }
+                    }
+                }
+                Section {
+                    Text("域名所在 Zone 必须在同一 Cloudflare 账户下，接口要求同时提供 Zone。")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+            .navigationTitle("添加自定义域名")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("添加") {
+                        onSave(domain.trimmingCharacters(in: .whitespaces), zoneID)
+                        dismiss()
+                    }
+                    .disabled(
+                        domain.trimmingCharacters(in: .whitespaces).isEmpty
+                            || zoneID.isEmpty
+                    )
+                }
+            }
+            .task {
+                do {
+                    zones = try await api.fetchZones()
+                } catch {
+                    loadError = "读取域名失败：\(error.localizedDescription)"
+                }
+            }
         }
     }
 }
