@@ -107,13 +107,6 @@ extension CloudflareAPI {
         return try decodeFull(try await perform(request), as: CFR2Bucket.self).result
     }
 
-    func deleteR2Bucket(accountID: String, bucketName: String) async throws {
-        let request = try makeRequest(
-            path: "/accounts/\(accountID)/r2/buckets/\(enc(bucketName))",
-            method: "DELETE"
-        )
-        try validateOnly(try await perform(request))
-    }
 
     func fetchR2ManagedDomain(accountID: String, bucketName: String) async throws -> CFR2ManagedDomain {
         let request = try makeRequest(
@@ -251,13 +244,6 @@ extension CloudflareAPI {
         return try decodeFull(try await perform(request), as: CFQueueDetail.self).result
     }
 
-    func deleteQueue(accountID: String, queueID: String) async throws {
-        let request = try makeRequest(
-            path: "/accounts/\(accountID)/queues/\(enc(queueID))",
-            method: "DELETE"
-        )
-        try validateOnly(try await perform(request))
-    }
 
     func purgeQueue(accountID: String, queueID: String) async throws {
         let request = try makeRequest(
@@ -318,13 +304,6 @@ extension CloudflareAPI {
         return try decodeFull(try await perform(request), as: CFD1Database.self).result
     }
 
-    func deleteD1Database(accountID: String, databaseID: String) async throws {
-        let request = try makeRequest(
-            path: "/accounts/\(accountID)/d1/database/\(enc(databaseID))",
-            method: "DELETE"
-        )
-        try validateOnly(try await perform(request))
-    }
 
     func queryD1(
         accountID: String,

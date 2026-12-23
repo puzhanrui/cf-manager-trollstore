@@ -277,11 +277,19 @@ final class R2S3Client {
                 .map { Self.encodeSegment(String($0)) }
                 .joined(separator: "/")
         }
-        let canonicalQuery = query
-            .map { (Self.encodeQuery($0.0), Self.encodeQuery($0.1)) }
-            .sorted { $0.0 == $1.0 ? $0.1 < $1.1 : $0.0 < $1.0 }
-            .map { "\($0.0)=\($0.1)" }
-            .joined(separator: "&")
+        var encodedPairs: [(String, String)] = []
+        for pair in query {
+            encodedPairs.append((Self.encodeQuery(pair.0), Self.encodeQuery(pair.1)))
+        }
+        encodedPairs.sort { lhs, rhs in
+            if lhs.0 == rhs.0 { return lhs.1 < rhs.1 }
+            return lhs.0 < rhs.0
+        }
+        var queryParts: [String] = []
+        for pair in encodedPairs {
+            queryParts.append(pair.0 + "=" + pair.1)
+        }
+        let canonicalQuery = queryParts.joined(separator: "&")
 
         let now = Date()
         let amzDate = Self.amzDateFormatter.string(from: now)
