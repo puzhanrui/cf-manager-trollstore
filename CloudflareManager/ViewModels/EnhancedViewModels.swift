@@ -6,7 +6,17 @@ extension DNSRecordViewModel {
 
     /// 批量删除选中的记录，完成后刷新列表。
     func deleteMany(_ records: [CFDNSRecord]) async {
+        let snapshot = self.records.map(DNSRecordSnapshot.init)
         let summary = await api.deleteRecords(zoneID: zoneID, ids: records.map { $0.id })
+        api.recordHistory(
+            zoneID: zoneID,
+            zoneName: zoneName,
+            kind: "dns_batch_delete",
+            title: "批量删除 DNS 记录",
+            detail: "\(zoneName)：请求删除 \(records.count) 条，成功 \(summary.succeeded) 条，失败 \(summary.failures.count) 条。删除前快照共 \(snapshot.count) 条。",
+            reversible: true,
+            snapshot: snapshot
+        )
         if summary.succeeded > 0 {
             let deletedIDs = Set(records.filter { r in
                 !summary.failures.contains { $0.hasPrefix(r.id) }
@@ -22,7 +32,17 @@ extension DNSRecordViewModel {
     /// 导入 BIND 文本，逐条创建，完成后刷新。
     func importBIND(_ text: String, zoneName: String) async -> DNSImportSummary {
         let parsed = BINDParser.parse(text, zoneName: zoneName)
+        let snapshot = await api.dnsSnapshot(zoneID: zoneID) ?? records.map(DNSRecordSnapshot.init)
         let summary = await api.createRecords(zoneID: zoneID, drafts: parsed.drafts)
+        api.recordHistory(
+            zoneID: zoneID,
+            zoneName: zoneName,
+            kind: "dns_bind_import",
+            title: "BIND 导入 DNS",
+            detail: "\(zoneName)：解析 \(parsed.drafts.count) 条，成功导入 \(summary.succeeded) 条，失败 \(summary.failures.count) 条。导入前快照共 \(snapshot.count) 条。",
+            reversible: true,
+            snapshot: snapshot
+        )
         await load()
         if summary.succeeded > 0 { showToast("已导入 \(summary.succeeded) 条记录") }
         return summary
@@ -206,6 +226,14 @@ final class SecurityViewModel: ObservableObject {
     func purge(files: [String]) async {
         do {
             try await api.purgeCacheFiles(zoneID: zone.id, files: files)
+            api.recordHistory(
+                zoneID: zone.id,
+                zoneName: zone.name,
+                kind: "cache_purge_files",
+                title: "按 URL 清除缓存",
+                detail: "\(zone.name)：已提交 \(files.count) 个 URL 的清缓存请求。缓存清除不可恢复。",
+                reversible: false
+            )
             showToast("已提交 \(files.count) 个 URL 的清缓存请求")
         } catch {
             errorMessage = error.localizedDescription
@@ -298,6 +326,8 @@ final class KVViewModel: ObservableObject {
     @Published var selectedAccountID: String?
     @Published var namespaces: [CFKVNamespace] = []
     @Published var keys: [CFKVKey] = []
+    @Published var nextKeysCursor: String?
+    @Published var isLoadingKeys = false
     @Published var isLoading = false
     @Published var errorMessage: String?
     @Published var toast: String?
@@ -356,6 +386,12 @@ final class KVViewModel: ObservableObject {
         do {
             try await api.deleteKVNamespace(accountID: accountID, namespaceID: ns.id)
             namespaces.removeAll { $0.id == ns.id }
+            api.recordHistory(
+                kind: "kv_namespace_delete",
+                title: "删除 KV 命名空间",
+                detail: "已删除命名空间「\(ns.title)」。命名空间及其键值不可恢复。",
+                reversible: false
+            )
             showToast("命名空间已删除")
         } catch {
             errorMessage = error.localizedDescription
@@ -363,9 +399,33 @@ final class KVViewModel: ObservableObject {
     }
 
     func loadKeys(namespaceID: String) async {
-        guard let accountID = selectedAccountID else { return }
+        guard let accountID = selectedAccountID, !isLoadingKeys else { return }
+        isLoadingKeys = true
+        defer { isLoadingKeys = false }
         do {
-            keys = try await api.fetchKVKeys(accountID: accountID, namespaceID: namespaceID)
+            let page = try await api.fetchKVKeysPage(accountID: accountID, namespaceID: namespaceID)
+            keys = page.keys
+            nextKeysCursor = page.nextCursor
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func loadMoreKeys(namespaceID: String) async {
+        guard let accountID = selectedAccountID,
+              let cursor = nextKeysCursor,
+              !isLoadingKeys else { return }
+        isLoadingKeys = true
+        defer { isLoadingKeys = false }
+        do {
+            let page = try await api.fetchKVKeysPage(
+                accountID: accountID,
+                namespaceID: namespaceID,
+                cursor: cursor
+            )
+            let existing = Set(keys.map { $0.name })
+            keys.append(contentsOf: page.keys.filter { !existing.contains($0.name) })
+            nextKeysCursor = page.nextCursor
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -386,9 +446,16 @@ final class KVViewModel: ObservableObject {
 
     func deleteValue(namespaceID: String, key: String) async {
         guard let accountID = selectedAccountID else { return }
+        let namespaceTitle = namespaces.first { $0.id == namespaceID }?.title ?? namespaceID
         do {
             try await api.deleteKVValue(accountID: accountID, namespaceID: namespaceID, key: key)
             keys.removeAll { $0.name == key }
+            api.recordHistory(
+                kind: "kv_key_delete",
+                title: "删除 KV 键",
+                detail: "已删除命名空间「\(namespaceTitle)」中的键「\(key)」。键值不可恢复，历史中不保存值。",
+                reversible: false
+            )
             showToast("键值已删除")
         } catch {
             errorMessage = error.localizedDescription

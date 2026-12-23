@@ -196,8 +196,18 @@ final class SSLCertificatesViewModel: ObservableObject {
             proxied: false,
             priority: nil
         )
+        let snapshot = await api.dnsSnapshot(zoneID: zone.id)
         do {
             _ = try await api.createRecord(zoneID: zone.id, draft: draft)
+            api.recordHistory(
+                zoneID: zone.id,
+                zoneName: zone.name,
+                kind: "dns_caa_create",
+                title: "新增 CAA 记录",
+                detail: "\(zone.name)：新增 CAA 记录。变更前快照共 \(snapshot?.count ?? 0) 条。",
+                reversible: snapshot != nil,
+                snapshot: snapshot
+            )
             let records = (try? await api.fetchRecords(zoneID: zone.id)) ?? []
             caaRecords = records.filter { $0.type.uppercased() == "CAA" }
             showToast("CAA 记录已添加")
@@ -209,9 +219,19 @@ final class SSLCertificatesViewModel: ObservableObject {
     }
 
     func deleteCAA(_ record: CFDNSRecord) async {
+        let snapshot = await api.dnsSnapshot(zoneID: zone.id)
         do {
             try await api.deleteRecord(zoneID: zone.id, recordID: record.id)
             caaRecords.removeAll { $0.id == record.id }
+            api.recordHistory(
+                zoneID: zone.id,
+                zoneName: zone.name,
+                kind: "dns_caa_delete",
+                title: "删除 CAA 记录",
+                detail: "\(zone.name)：删除 CAA 记录。删除前快照共 \(snapshot?.count ?? 0) 条。",
+                reversible: snapshot != nil,
+                snapshot: snapshot
+            )
             showToast("CAA 记录已删除")
         } catch {
             errorMessage = error.localizedDescription

@@ -5,9 +5,7 @@ extension CloudflareAPI {
     // MARK: - 安全与应急：IP 访问规则
 
     func fetchIPAccessRules(zoneID: String) async throws -> [CFIPAccessRule] {
-        let request = try makeRequest(path: "/zones/\(zoneID)/firewall/access_rules/rules?page=1&per_page=100")
-        let data = try await perform(request)
-        return try decodeFull(data, as: [CFIPAccessRule].self).result
+        try await fetchPaged(path: "/zones/\(zoneID)/firewall/access_rules/rules", perPage: 100)
     }
 
     func createIPAccessRule(zoneID: String, draft: CFIPAccessRuleDraft) async throws {
@@ -99,9 +97,7 @@ extension CloudflareAPI {
     }
 
     func fetchOriginCACertificates(zoneID: String) async throws -> [CFOriginCACertificate] {
-        let request = try makeRequest(path: "/certificates?zone_id=\(zoneID)&page=1&per_page=50")
-        let data = try await perform(request)
-        return try decodeFull(data, as: [CFOriginCACertificate].self).result
+        try await fetchPaged(path: "/certificates?zone_id=\(zoneID)", perPage: 50)
     }
 
     func revokeOriginCACertificate(certID: String) async throws {
@@ -168,21 +164,38 @@ extension CloudflareAPI {
     // MARK: - Workers 生态
 
     func fetchPagesProjects(accountID: String) async throws -> [CFPagesProject] {
-        let request = try makeRequest(path: "/accounts/\(accountID)/pages/projects")
-        let data = try await perform(request)
-        return try decodeFull(data, as: [CFPagesProject].self).result
+        try await fetchPaged(path: "/accounts/\(accountID)/pages/projects", perPage: 100)
     }
 
     func fetchR2Buckets(accountID: String) async throws -> [CFR2Bucket] {
-        let request = try makeRequest(path: "/accounts/\(accountID)/r2/buckets?per_page=100")
-        let data = try await perform(request)
-        return try decodeFull(data, as: CFR2BucketsResult.self).result.buckets ?? []
+        var all: [CFR2Bucket] = []
+        var cursor: String?
+        var seenCursors: Set<String> = []
+        while true {
+            var path = "/accounts/\(accountID)/r2/buckets?per_page=100"
+            if let cursor = cursor, !cursor.isEmpty {
+                let encoded = cursor.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? cursor
+                path += "&cursor=\(encoded)"
+            }
+            let request = try makeRequest(path: path)
+            let data = try await perform(request)
+            let decoded = try decodeFull(data, as: CFR2BucketsResult.self)
+            all.append(contentsOf: decoded.result.buckets ?? [])
+            guard let next = decoded.info?.cursor,
+                  !next.isEmpty,
+                  next != cursor,
+                  !seenCursors.contains(next) else {
+                break
+            }
+            seenCursors.insert(next)
+            cursor = next
+            if seenCursors.count >= 200 { break }
+        }
+        return all
     }
 
     func fetchQueues(accountID: String) async throws -> [CFQueue] {
-        let request = try makeRequest(path: "/accounts/\(accountID)/queues")
-        let data = try await perform(request)
-        return try decodeFull(data, as: [CFQueue].self).result
+        try await fetchPaged(path: "/accounts/\(accountID)/queues", perPage: 100)
     }
 
     func fetchWorkerSchedules(accountID: String, scriptName: String) async throws -> [CFWorkerCron] {

@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "CF Manager";
+"CFBundleName" = "CF Manager";
+"NSFaceIDUsageDescription" = "用于解锁 CF Manager，保护 Cloudflare 账号凭证。";

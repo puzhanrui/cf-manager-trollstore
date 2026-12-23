@@ -3,12 +3,21 @@ import SwiftUI
 /// 「更多」标签页：Workers 生态（Pages / R2 / Queues）与应用设置入口
 struct MoreView: View {
     @StateObject private var vm: EcosystemViewModel
+    let accounts: [CFAccount]
+    let currentAccountID: String
     @Binding var showAccountManager: Bool
 
     @State private var showAccountPicker = false
 
-    init(api: CloudflareAPI, showAccountManager: Binding<Bool>) {
+    init(
+        api: CloudflareAPI,
+        accounts: [CFAccount] = [],
+        currentAccountID: String = "",
+        showAccountManager: Binding<Bool>
+    ) {
         _vm = StateObject(wrappedValue: EcosystemViewModel(api: api))
+        self.accounts = accounts
+        self.currentAccountID = currentAccountID
         _showAccountManager = showAccountManager
     }
 
@@ -50,11 +59,32 @@ struct MoreView: View {
                     }
                 }
 
+                Section(header: Text("工具")) {
+                    NavigationLink(destination: GlobalSearchView(accounts: accounts)) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "magnifyingglass").foregroundColor(CFTheme.orange)
+                            Text("全局搜索")
+                            Spacer()
+                        }
+                    }
+                    NavigationLink(destination: HistoryView(api: vm.api, currentAccountID: currentAccountID)) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "clock.arrow.circlepath").foregroundColor(.purple)
+                            Text("操作历史与 DNS 快照")
+                            Spacer()
+                        }
+                    }
+                }
+
                 Section(header: Text("应用")) {
-                    NavigationLink(destination: SettingsView(api: vm.api)) {
+                    NavigationLink(destination: SettingsView(
+                        api: vm.api,
+                        accounts: accounts,
+                        currentAccountID: currentAccountID
+                    )) {
                         HStack(spacing: 10) {
                             Image(systemName: "gearshape.fill").foregroundColor(.gray)
-                            Text("外观与 Token 自检")
+                            Text("设置、安全与远程日志")
                             Spacer()
                         }
                     }

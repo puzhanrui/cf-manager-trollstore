@@ -163,15 +163,34 @@ struct DNSRecordEditView: View {
             priority: parsedPriority
         )
 
+        let snapshot = await api.dnsSnapshot(zoneID: zone.id)
         do {
             if let record = record {
                 _ = try await api.updateRecord(zoneID: zone.id, recordID: record.id, draft: draft)
             } else {
                 _ = try await api.createRecord(zoneID: zone.id, draft: draft)
             }
+            api.recordHistory(
+                zoneID: zone.id,
+                zoneName: zone.name,
+                kind: record == nil ? "dns_create" : "dns_update",
+                title: record == nil ? "新增 DNS 记录" : "编辑 DNS 记录",
+                detail: "\(zone.name)：\(record == nil ? "新增" : "编辑") \(draft.type) \(draft.name)。变更前快照共 \(snapshot?.count ?? 0) 条。",
+                reversible: snapshot != nil,
+                snapshot: snapshot
+            )
             onSaved()
             dismiss()
         } catch {
+            api.recordHistory(
+                zoneID: zone.id,
+                zoneName: zone.name,
+                kind: record == nil ? "dns_create_failed" : "dns_update_failed",
+                title: record == nil ? "新增 DNS 记录失败" : "编辑 DNS 记录失败",
+                detail: "\(zone.name)：\(draft.type) \(draft.name) 保存失败。",
+                reversible: snapshot != nil,
+                snapshot: snapshot
+            )
             localError = error.localizedDescription
         }
     }

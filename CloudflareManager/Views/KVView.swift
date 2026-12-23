@@ -196,6 +196,20 @@ private struct KVKeysView: View {
                     }
                 }
             }
+            if vm.nextKeysCursor != nil {
+                Section {
+                    Button {
+                        Task { await vm.loadMoreKeys(namespaceID: namespace.id) }
+                    } label: {
+                        if vm.isLoadingKeys {
+                            HStack { ProgressView(); Text("正在加载…") }
+                        } else {
+                            Label("加载更多键", systemImage: "arrow.down.circle")
+                        }
+                    }
+                    .disabled(vm.isLoadingKeys)
+                }
+            }
         }
         .navigationTitle(namespace.title)
         .navigationBarTitleDisplayMode(.inline)

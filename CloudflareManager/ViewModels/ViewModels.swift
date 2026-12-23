@@ -42,10 +42,12 @@ final class DNSRecordViewModel: ObservableObject {
 
     let api: CloudflareAPI
     let zoneID: String
+    let zoneName: String
 
-    init(api: CloudflareAPI, zoneID: String) {
+    init(api: CloudflareAPI, zoneID: String, zoneName: String = "") {
         self.api = api
         self.zoneID = zoneID
+        self.zoneName = zoneName
     }
 
     func load() async {
@@ -60,11 +62,30 @@ final class DNSRecordViewModel: ObservableObject {
     }
 
     func delete(_ record: CFDNSRecord) async {
+        let snapshot = records.map(DNSRecordSnapshot.init)
         do {
             try await api.deleteRecord(zoneID: zoneID, recordID: record.id)
             records.removeAll { $0.id == record.id }
+            api.recordHistory(
+                zoneID: zoneID,
+                zoneName: zoneName,
+                kind: "dns_delete",
+                title: "删除 DNS 记录",
+                detail: "\(zoneName)：删除 \(record.type) \(record.name)。删除前快照共 \(snapshot.count) 条。",
+                reversible: true,
+                snapshot: snapshot
+            )
             showToast("已删除 \(record.name)")
         } catch {
+            api.recordHistory(
+                zoneID: zoneID,
+                zoneName: zoneName,
+                kind: "dns_delete_failed",
+                title: "删除 DNS 记录失败",
+                detail: "\(zoneName)：删除 \(record.type) \(record.name) 失败。",
+                reversible: true,
+                snapshot: snapshot
+            )
             errorMessage = error.localizedDescription
         }
     }
@@ -72,6 +93,14 @@ final class DNSRecordViewModel: ObservableObject {
     func purge() async {
         do {
             try await api.purgeCache(zoneID: zoneID)
+            api.recordHistory(
+                zoneID: zoneID,
+                zoneName: zoneName,
+                kind: "cache_purge_all",
+                title: "清除全部缓存",
+                detail: "\(zoneName)：已提交全部缓存清除。缓存清除不可恢复。",
+                reversible: false
+            )
             showToast("缓存已清除")
         } catch {
             errorMessage = error.localizedDescription

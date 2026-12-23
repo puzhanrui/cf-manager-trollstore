@@ -20,6 +20,8 @@ targets:
       CODE_SIGNING_ALLOWED: NO
       CODE_SIGNING_REQUIRED: NO
       ENTITLEMENTS_REQUIRED: NO
+      CF_MANAGER_LOG_ENDPOINT: "https://cflogs.susu888.us.ci"
+      CF_MANAGER_LOG_INGEST_TOKEN: ""
     sources:
       - path: CloudflareManager
         excludes:

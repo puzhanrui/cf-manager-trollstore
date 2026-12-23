@@ -5,7 +5,7 @@ iOS 15.0+ 原生 SwiftUI App，未签名 IPA，专为巨魔（TrollStore）安�
 ## 功能
 
 - **多账号管理**：添加 / 切换 / 编辑 / 删除多个 Cloudflare 账号，凭证互相隔离
-- API Token / Global API Key 双认证（凭证仅保存在本机）
+- API Token / Global API Key 双认证（v1.1.0 起凭证存 iOS 钥匙串，旧版自动迁移）
 - 域名（Zone）列表、搜索、下拉刷新、凭证连通性检测
 - DNS 记录新增、编辑、删除、类型/TTL/优先级/代理开关
 - **DNS 增强**：按名称/内容/类型搜索、全选批量删除、BIND 格式批量导入与导出备份
@@ -19,8 +19,13 @@ iOS 15.0+ 原生 SwiftUI App，未签名 IPA，专为巨魔（TrollStore）安�
 - **Workers 增强**：环境变量 / Secrets 管理（增改删）
 - **KV 存储**（底部 KV 标签）：命名空间管理、键值读写删
 - **更多**（底部更多标签）：Pages 项目列表、R2 存储桶列表、Queues 队列列表
-- **深色模式**：跟随系统 / 浅色 / 深色（更多 → 外观与 Token 自检）
+- **深色模式**：跟随系统 / 浅色 / 深色（更多 → 设置、安全与远程日志）
 - **Token 权限自检**：逐一探测凭证对各接口的权限，定位「功能不可用」原因
+- **v1.1.0 安全底座**：钥匙串存储、Face ID/设备密码应用锁（默认关）、完整分页、KV 键游标加载
+- **操作历史与 DNS 快照**（更多 → 操作历史）：DNS 变更前自动快照，可对比、安全恢复或完整恢复；清缓存、删 Worker/KV 明确标注不可恢复
+- **全局搜索**（更多 → 全局搜索）：跨全部已保存账号搜索域名、DNS、Worker、KV 命名空间
+- **远程日志**（更多 → 设置）：自动上报启动、页面、操作结果、Cloudflare 错误码和耗时到独立域名 `cflogs.susu888.us.ci`；endpoint 可改、设备号可复制、断网排队补发。只报事件和错误码，不报 Token、DNS 记录值、Worker 源码、KV 值或 Secrets
+- **版本检查**：设置页显示当前版本并检查 GitHub Release 新版
 
 > 兼容：iOS 15.0+，已在 **iOS 15.3.1 + TrollStore** 环境验证。新增功能仅使用 iOS 15 及以下的 API。
 
@@ -50,14 +55,14 @@ git push -u origin main
 
 打开仓库页面 → **Actions** 标签 → 左侧点 `Build TrollStore IPA` → 右上角 **Run workflow** → 绿色按钮。
 
-等待约 3–8 分钟，跑完后进入该次运行详情页，页面最下方 **Artifacts** 里下载
-`CloudflareManager-TrollStore-IPA`（zip 包）。
+等待约 3–8 分钟。推送到 `main` 后 CI 会自动创建/更新 GitHub Release，
+在仓库 **Releases** 里下载带版本号的 `CF-Manager-v<版本>.ipa`；Actions 的 Artifacts 里也有同名 IPA。
 
 > 已验证可用：macOS 云端 runner 使用 `macos-latest`，构建约 1 分钟完成。
 
 ### 4. 安装到手机
 
-解压 zip 得到 `CloudflareManager.ipa` → 传到 iPhone → 打开 **TrollStore** → 选择该 IPA 安装。
+把 `CF-Manager-v<版本>.ipa` 传到 iPhone → 打开 **TrollStore** → 选择该 IPA 覆盖安装（保留原账号与设置）。
 
 iOS 15.3 在巨魔支持范围内。安装后桌面出现 **CF Manager**。
 
@@ -172,8 +177,9 @@ chmod +x build-local.sh
 
 ## 安全说明
 
-所有账号凭证存在 App 沙箱的 UserDefaults 中（旧版单账号数据会自动迁移），不会发送到任何第三方服务器，
-仅用于直连 `api.cloudflare.com`。Global API Key 权限极高，公共设备上慎用。
+账号 Token / Global API Key 存在 iOS 钥匙串中，账号名称等元数据存在本机；旧版 UserDefaults 凭证会在首次启动时自动迁移到钥匙串，迁移验证成功后清除明文，失败时保留旧凭证并在账号管理页提示。凭证只用于直连 `api.cloudflare.com`。Global API Key 权限极高，公共设备上慎用。
+
+远程日志默认开启，只发送启动、页面、操作结果、Cloudflare 错误码、耗时、数量、App/iOS 版本和设备型号到独立域名 `cflogs.susu888.us.ci`，用于 Muse 自己排查问题；不发送 Token、Global Key、DNS 记录值、Worker 源码、KV 值、Secrets 或完整请求体。设置页可关闭、修改 endpoint、复制设备号和发送测试。
 
 ## 源码结构与二次开发
 

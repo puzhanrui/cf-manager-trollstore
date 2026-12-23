@@ -32,6 +32,8 @@ final class CloudflareAPI {
     private let auth: Auth
     private let base = "https://api.cloudflare.com/client/v4"
     private let session: URLSession
+    var contextAccountID = ""
+    var contextAccountName = ""
 
     init(auth: Auth) {
         self.auth = auth
@@ -69,24 +71,106 @@ final class CloudflareAPI {
     // MARK: - 通用处理
 
     func perform(_ request: URLRequest) async throws -> Data {
+        let started = Date()
+        let method = request.httpMethod ?? "GET"
+        let endpoint = Self.sanitizedEndpoint(request.url)
         let data: Data
         let response: URLResponse
         do {
             (data, response) = try await session.data(for: request)
         } catch {
+            let duration = Int(Date().timeIntervalSince(started) * 1000)
+            Task { @MainActor in
+                RemoteLog.shared.log(
+                    event: "cloudflare_request_failed",
+                    level: "error",
+                    durationMs: duration,
+                    httpStatus: 0,
+                    detail: "\(method) \(endpoint) network"
+                )
+            }
             throw CFServiceError.http(status: 0, message: error.localizedDescription)
         }
         guard let http = response as? HTTPURLResponse else {
             throw CFServiceError.http(status: 0, message: "无效的服务器响应")
         }
+        let duration = Int(Date().timeIntervalSince(started) * 1000)
         guard (200...299).contains(http.statusCode) else {
             let raw = String(data: data, encoding: .utf8) ?? ""
+            let code = Self.cloudflareErrorCode(from: data)
+            Task { @MainActor in
+                RemoteLog.shared.log(
+                    event: "cloudflare_request_failed",
+                    level: "error",
+                    durationMs: duration,
+                    httpStatus: http.statusCode,
+                    errorCode: code,
+                    detail: "\(method) \(endpoint)"
+                )
+            }
             throw CFServiceError.http(status: http.statusCode, message: String(raw.prefix(300)))
+        }
+        if method != "GET" {
+            Task { @MainActor in
+                RemoteLog.shared.log(
+                    event: "cloudflare_mutation_succeeded",
+                    durationMs: duration,
+                    httpStatus: http.statusCode,
+                    detail: "\(method) \(endpoint)"
+                )
+            }
         }
         return data
     }
 
-    func validate(success: Bool, errors: [CFAPIError]) throws {
+    private static func cloudflareErrorCode(from data: Data) -> Int? {
+        struct ErrorEnvelope: Decodable {
+            let errors: [CFAPIError]?
+        }
+        return (try? JSONDecoder().decode(ErrorEnvelope.self, from: data))?.errors?.first?.code
+    }
+
+    private static func sanitizedEndpoint(_ url: URL?) -> String {
+        guard let url = url else { return "unknown" }
+        let known: Set<String> = [
+            "client", "v4", "zones", "dns_records", "accounts", "workers", "scripts",
+            "routes", "settings", "firewall", "rules", "access_rules", "pagerules",
+            "analytics", "dashboard", "secrets", "storage", "kv", "namespaces",
+            "keys", "values", "pages", "projects", "r2", "buckets", "queues",
+            "ssl", "certificate_packs", "certificates", "dnssec", "zone_lockdown",
+            "rulesets", "phases", "entrypoint", "schedules", "universal",
+            "purge_cache", "user", "tokens", "verify"
+        ]
+        let parts = url.path.split(separator: "/").map { part -> String in
+            let value = String(part)
+            return known.contains(value) ? value : ":id"
+        }
+        return "/" + parts.joined(separator: "/")
+    }
+
+    /// 完整读取 page/per_page 分页接口。
+    func fetchPaged<T: Decodable>(path: String, perPage: Int = 100) async throws -> [T] {
+        var all: [T] = []
+        var page = 1
+        while page <= 1000 {
+            let separator = path.contains("?") ? "&" : "?"
+            let request = try makeRequest(path: "\(path)\(separator)page=\(page)&per_page=\(perPage)")
+            let data = try await perform(request)
+            let decoded = try decodeFull(data, as: [T].self)
+            all.append(contentsOf: decoded.result)
+            if let totalPages = decoded.info?.totalPages {
+                if page >= totalPages { break }
+            } else if let totalCount = decoded.info?.totalCount {
+                if all.count >= totalCount || decoded.result.isEmpty { break }
+            } else if decoded.result.count < perPage {
+                break
+            }
+            page += 1
+        }
+        return all
+    }
+
+    func validate    func validate(success: Bool, errors: [CFAPIError]) throws {
         guard success, errors.isEmpty else {
             let messages = errors.map { "\($0.code): \($0.message)" }
             throw CFServiceError.cloudflare(messages.isEmpty ? ["接口返回失败，请检查凭证权限"] : messages)
@@ -122,9 +206,7 @@ final class CloudflareAPI {
     // MARK: - 业务接口
 
     func fetchZones() async throws -> [CFZone] {
-        let request = try makeRequest(path: "/zones?page=1&per_page=100")
-        let data = try await perform(request)
-        return try decodeFull(data, as: [CFZone].self).result
+        try await fetchPaged(path: "/zones", perPage: 50)
     }
 
     func verifyCredentials() async throws {
@@ -132,9 +214,7 @@ final class CloudflareAPI {
     }
 
     func fetchRecords(zoneID: String) async throws -> [CFDNSRecord] {
-        let request = try makeRequest(path: "/zones/\(zoneID)/dns_records?page=1&per_page=100")
-        let data = try await perform(request)
-        return try decodeFull(data, as: [CFDNSRecord].self).result
+        try await fetchPaged(path: "/zones/\(zoneID)/dns_records", perPage: 100)
     }
 
     func createRecord(zoneID: String, draft: DNSRecordDraft) async throws -> CFDNSRecord {
@@ -175,9 +255,7 @@ final class CloudflareAPI {
     // MARK: - 账户
 
     func fetchAccounts() async throws -> [CFAccountInfo] {
-        let request = try makeRequest(path: "/accounts?page=1&per_page=50")
-        let data = try await perform(request)
-        return try decodeFull(data, as: [CFAccountInfo].self).result
+        try await fetchPaged(path: "/accounts", perPage: 50)
     }
 
     // MARK: - Workers 脚本

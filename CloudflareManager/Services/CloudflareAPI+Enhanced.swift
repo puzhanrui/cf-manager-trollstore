@@ -74,9 +74,7 @@ extension CloudflareAPI {
     // MARK: - 防火墙规则
 
     func fetchFirewallRules(zoneID: String) async throws -> [CFFirewallRule] {
-        let request = try makeRequest(path: "/zones/\(zoneID)/firewall/rules?page=1&per_page=100")
-        let data = try await perform(request)
-        return try decodeFull(data, as: [CFFirewallRule].self).result
+        try await fetchPaged(path: "/zones/\(zoneID)/firewall/rules", perPage: 100)
     }
 
     func createFirewallRule(zoneID: String, draft: CFFirewallRuleDraft) async throws {
@@ -189,9 +187,7 @@ extension CloudflareAPI {
     // MARK: - KV 命名空间
 
     func fetchKVNamespaces(accountID: String) async throws -> [CFKVNamespace] {
-        let request = try makeRequest(path: "/accounts/\(accountID)/storage/kv/namespaces?page=1&per_page=100")
-        let data = try await perform(request)
-        return try decodeFull(data, as: [CFKVNamespace].self).result
+        try await fetchPaged(path: "/accounts/\(accountID)/storage/kv/namespaces", perPage: 100)
     }
 
     func createKVNamespace(accountID: String, title: String) async throws -> CFKVNamespace {
@@ -213,12 +209,36 @@ extension CloudflareAPI {
         try validateOnly(data)
     }
 
-    func fetchKVKeys(accountID: String, namespaceID: String) async throws -> [CFKVKey] {
-        let request = try makeRequest(
-            path: "/accounts/\(accountID)/storage/kv/namespaces/\(namespaceID)/keys?limit=1000"
-        )
+    func fetchKVKeysPage(
+        accountID: String,
+        namespaceID: String,
+        cursor: String? = nil
+    ) async throws -> (keys: [CFKVKey], nextCursor: String?) {
+        var path = "/accounts/\(accountID)/storage/kv/namespaces/\(namespaceID)/keys?limit=1000"
+        if let cursor = cursor, !cursor.isEmpty {
+            let encoded = cursor.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? cursor
+            path += "&cursor=\(encoded)"
+        }
+        let request = try makeRequest(path: path)
         let data = try await perform(request)
-        return try decodeFull(data, as: [CFKVKey].self).result
+        let decoded = try decodeFull(data, as: [CFKVKey].self)
+        let next = decoded.info?.cursor
+        return (decoded.result, (next?.isEmpty == false && next != cursor) ? next : nil)
+    }
+
+    func fetchKVKeys(accountID: String, namespaceID: String) async throws -> [CFKVKey] {
+        var all: [CFKVKey] = []
+        var cursor: String?
+        var seenCursors: Set<String> = []
+        while true {
+            let page = try await fetchKVKeysPage(accountID: accountID, namespaceID: namespaceID, cursor: cursor)
+            all.append(contentsOf: page.keys)
+            guard let next = page.nextCursor, !seenCursors.contains(next) else { break }
+            seenCursors.insert(next)
+            cursor = next
+            if seenCursors.count >= 200 { break }
+        }
+        return all
     }
 
     /// KV 的 value 接口返回纯文本，不经过 JSON envelope。

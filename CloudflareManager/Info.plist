@@ -3,7 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>zh-Hans</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh-Hans</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>CF Manager</string>
 	<key>CFBundleExecutable</key>
@@ -19,9 +23,15 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>1.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>用于解锁 CF Manager，保护 Cloudflare 账号凭证。</string>
+	<key>CFManagerLogEndpoint</key>
+	<string>$(CF_MANAGER_LOG_ENDPOINT)</string>
+	<key>CFManagerLogIngestToken</key>
+	<string>$(CF_MANAGER_LOG_INGEST_TOKEN)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>

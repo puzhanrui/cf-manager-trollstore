@@ -72,6 +72,12 @@ final class WorkersViewModel: ObservableObject {
         do {
             try await api.deleteWorker(accountID: accountID, scriptName: worker.id)
             workers.removeAll { $0.id == worker.id }
+            api.recordHistory(
+                kind: "worker_delete",
+                title: "删除 Worker",
+                detail: "已删除 Worker「\(worker.id)」。脚本删除不可恢复，历史中不保存源码。",
+                reversible: false
+            )
             showToast("已删除 \(worker.id)")
         } catch {
             errorMessage = error.localizedDescription

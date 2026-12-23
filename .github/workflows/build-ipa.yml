@@ -5,6 +5,13 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: macos-latest
@@ -14,11 +21,38 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Read version
+        id: version
+        run: |
+          VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' CloudflareManager/Info.plist)"
+          BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' CloudflareManager/Info.plist)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "ipa=CF-Manager-v$VERSION.ipa" >> "$GITHUB_OUTPUT"
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
+
+      - name: Prepare remote log build config
+        env:
+          CF_MANAGER_LOG_ENDPOINT: https://cflogs.susu888.us.ci
+          CF_MANAGER_LOG_INGEST_TOKEN: ${{ secrets.CF_MANAGER_LOG_INGEST_TOKEN }}
+        run: |
+          CONFIG="$RUNNER_TEMP/cf-manager-log.xcconfig"
+          umask 077
+          # xcconfig treats // as a comment, so escape the URL slashes.
+          printf 'CF_MANAGER_LOG_ENDPOINT = https:/$()/cflogs.susu888.us.ci\n' > "$CONFIG"
+          printf 'CF_MANAGER_LOG_INGEST_TOKEN = %s\n' "$CF_MANAGER_LOG_INGEST_TOKEN" >> "$CONFIG"
+          chmod 600 "$CONFIG"
+          if [ -z "$CF_MANAGER_LOG_INGEST_TOKEN" ]; then
+            echo "Remote log ingest token secret is not configured; logs will queue locally."
+          else
+            echo "Remote log ingest token secret is configured."
+          fi
 
       - name: Build unsigned archive
         run: |
@@ -28,12 +62,15 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$PWD/build/CloudflareManager.xcarchive" \
+            -xcconfig "$RUNNER_TEMP/cf-manager-log.xcconfig" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             ENTITLEMENTS_REQUIRED=NO \
             clean archive
 
       - name: Package unsigned IPA
+        env:
+          IPA_NAME: ${{ steps.version.outputs.ipa }}
         run: |
           APP="build/CloudflareManager.xcarchive/Products/Applications/CloudflareManager.app"
           if [ ! -d "$APP" ]; then
@@ -43,14 +80,46 @@ jobs:
           mkdir -p build/Payload
           cp -R "$APP" build/Payload/
           cd build
-          zip -qry CloudflareManager.ipa Payload
-          ls -lh CloudflareManager.ipa
-          shasum -a 256 CloudflareManager.ipa
+          zip -qry "$IPA_NAME" Payload
+          ls -lh "$IPA_NAME"
+          shasum -a 256 "$IPA_NAME"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CloudflareManager-TrollStore-IPA
-          path: build/CloudflareManager.ipa
+          name: CF-Manager-v${{ steps.version.outputs.version }}-IPA
+          path: build/${{ steps.version.outputs.ipa }}
           if-no-files-found: error
           retention-days: 30
+
+      - name: Create or update GitHub Release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD: ${{ steps.version.outputs.build }}
+          TAG: ${{ steps.version.outputs.tag }}
+          IPA_NAME: ${{ steps.version.outputs.ipa }}
+        run: |
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          cat > "$NOTES" <<EOF
+          ## CF Manager v$VERSION ($BUILD)
+
+          本版更新：
+          - 账号 Token / Global API Key 改存 iOS 钥匙串，旧版凭证自动迁移；钥匙串失败时保留旧凭证并提示。
+          - 新增 Face ID / 设备密码应用锁、切后台遮挡，默认关闭，需在设置中开启。
+          - Zone、DNS、账号、防火墙、IP 规则、证书、KV 命名空间等完整分页；KV 键可继续加载。
+          - 新增操作历史与 DNS 快照，可对比并安全恢复或完整恢复。
+          - 新增跨账号全局搜索（域名、DNS、Worker、KV 命名空间）。
+          - 新增远程日志：自动上报启动、页面、操作结果、Cloudflare 错误码和耗时到独立域名 cflogs.susu888.us.ci；设置中可改 endpoint、复制设备号、发送测试。只报事件和错误码，不报凭证与资源内容。
+          - 设置页显示版本并可检查 GitHub 新版。
+
+          安装：下载 $IPA_NAME，用 TrollStore 覆盖安装，保留原账号与设置。最低 iOS 15.0。
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "CF Manager v$VERSION" --notes-file "$NOTES" --latest
+          else
+            gh release create "$TAG" --title "CF Manager v$VERSION" --notes-file "$NOTES" --latest
+          fi
+          gh release upload "$TAG" "build/$IPA_NAME" --clobber
+          gh release view "$TAG" --json tagName,name,url,assets

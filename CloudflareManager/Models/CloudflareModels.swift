@@ -17,12 +17,18 @@ struct CFEnvelope<T: Decodable>: Decodable {
 struct CFResultInfo: Decodable {
     let page: Int?
     let perPage: Int?
+    let count: Int?
     let totalCount: Int?
+    let totalPages: Int?
+    let cursor: String?
 
     enum CodingKeys: String, CodingKey {
         case page
         case perPage = "per_page"
+        case count
         case totalCount = "total_count"
+        case totalPages = "total_pages"
+        case cursor
     }
 }
 

@@ -18,7 +18,7 @@ struct DNSRecordListView: View {
     init(zone: CFZone, api: CloudflareAPI) {
         self.zone = zone
         self.api = api
-        _vm = StateObject(wrappedValue: DNSRecordViewModel(api: api, zoneID: zone.id))
+        _vm = StateObject(wrappedValue: DNSRecordViewModel(api: api, zoneID: zone.id, zoneName: zone.name))
     }
 
     private var filtered: [CFDNSRecord] {

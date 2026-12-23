@@ -10,6 +10,13 @@ struct AccountManagerView: View {
     var body: some View {
         NavigationView {
             List {
+                if let warning = store.storageWarning {
+                    Section {
+                        Label(warning, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundColor(.orange)
+                    }
+                }
                 if store.accounts.isEmpty {
                     Section {
                         VStack(spacing: 10) {
@@ -76,7 +83,7 @@ struct AccountManagerView: View {
 
                 Section(
                     header: Text("说明"),
-                    footer: Text("点击账号即可切换；左滑可编辑或删除。凭证只保存在本机。")
+                    footer: Text("点击账号即可切换；左滑可编辑或删除。Token 与 Global Key 保存在 iOS 钥匙串，账号名称等元数据保存在本机。")
                 ) {
                     Button {
                         showAdd = true

@@ -96,6 +96,7 @@ struct WorkerDetailView: View {
                                     .font(.caption)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel("复制源码")
                         }
                         Text(source)
                             .font(.system(size: 11, design: .monospaced))
